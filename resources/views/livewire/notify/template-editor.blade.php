@@ -50,13 +50,13 @@
             </div>
             <div class="form-span">
                 <label class="nf-label" for="template-subject">Subject</label>
-                <input id="template-subject" wire:model="generatedSubject" type="text" class="dot-input" placeholder="Payment failed for {{ '{{ invoice }}' }}" @error('generatedSubject') aria-invalid="true" @enderror />
+                <input id="template-subject" wire:model="generatedSubject" type="text" class="dot-input" placeholder="Payment failed for @{{ invoice }}" @error('generatedSubject') aria-invalid="true" @enderror />
                 @error('generatedSubject')<p class="nf-error">{{ $message }}</p>@enderror
             </div>
             <div class="form-span">
                 <label class="nf-label" for="template-body">Message</label>
                 <textarea id="template-body" wire:model="generatedBody" rows="6" class="dot-input" aria-describedby="template-body-help" @error('generatedBody') aria-invalid="true" @enderror></textarea>
-                <p class="nf-help" id="template-body-help">Write {{ '{{ name }}' }} where a value from the event goes. Values are shown as text; links are only made clickable when they start with https://.</p>
+                <p class="nf-help" id="template-body-help">Write @{{ name }} where a value from the event goes. Values are shown as text; links are only made clickable when they start with https://.</p>
                 @error('generatedBody')<p class="nf-error">{{ $message }}</p>@enderror
             </div>
             <div class="form-span">

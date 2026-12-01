@@ -334,13 +334,15 @@ class ViewerRoleMatrixTest extends TestCase
             ->assertDontSee('Remove');
         Livewire::actingAs($viewer)->test(TemplateEditor::class)
             ->assertSee('Welcome Template')
-            ->assertDontSee('AI Generate')
-            ->assertDontSee('Use AI to generate');
+            ->assertDontSee('+ New template')
+            ->assertDontSee('Write one')
+            ->assertDontSeeHtml('>Edit</button>')
+            ->assertDontSee('Toggle');
 
         $admin = $this->users['admin'];
         Livewire::actingAs($admin)->test(ChannelManager::class)->assertSee('+ Add Channel')->assertSee('Toggle')->assertSee('Remove');
         Livewire::actingAs($admin)->test(RuleManager::class)->assertSee('+ Add Rule')->assertSeeHtml('>Edit</button>')->assertSee('Toggle');
-        Livewire::actingAs($admin)->test(TemplateEditor::class)->assertSee('AI Generate');
+        Livewire::actingAs($admin)->test(TemplateEditor::class)->assertSee('+ New template')->assertSeeHtml('>Edit</button>')->assertSee('Toggle');
     }
 
     public function test_an_editor_sees_no_dead_write_controls_either(): void
@@ -349,7 +351,7 @@ class ViewerRoleMatrixTest extends TestCase
 
         Livewire::actingAs($this->users['editor'])->test(ChannelManager::class)->assertDontSee('+ Add Channel');
         Livewire::actingAs($this->users['editor'])->test(RuleManager::class)->assertDontSee('+ Add Rule');
-        Livewire::actingAs($this->users['editor'])->test(TemplateEditor::class)->assertDontSee('AI Generate');
+        Livewire::actingAs($this->users['editor'])->test(TemplateEditor::class)->assertDontSee('+ New template');
     }
 
     public function test_the_empty_states_do_not_tell_a_viewer_to_do_something_they_cannot(): void

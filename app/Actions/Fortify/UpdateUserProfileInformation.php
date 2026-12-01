@@ -3,6 +3,7 @@
 namespace App\Actions\Fortify;
 
 use App\Models\User;
+use App\Support\CentralSignIn;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -19,7 +20,7 @@ class UpdateUserProfileInformation implements UpdatesUserProfileInformation
     {
         // EA-4 (F-08): with central sign-in the address belongs to InfoDot and is never changed here, whatever a
         // crafted request sends.
-        if (\App\Support\CentralSignIn::active()) {
+        if (CentralSignIn::active()) {
             $input['email'] = $user->email;
         }
 

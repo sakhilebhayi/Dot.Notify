@@ -358,7 +358,7 @@ class LandingExperienceTest extends TestCase
         }
 
         $response->assertSee('href="'.route('connected-apps').'"', false);
-        $response->assertSee('+ Add Channel')->assertSee('AI Generate')->assertSee('+ Add Rule');
+        $response->assertSee('+ Add Channel')->assertSee('+ New template')->assertSee('+ Add Rule');
     }
 
     public function test_the_shell_and_the_home_page_load_no_font_or_icon_from_another_host(): void
