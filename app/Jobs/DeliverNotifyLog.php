@@ -52,11 +52,15 @@ class DeliverNotifyLog implements ShouldBeUniqueUntilProcessing, ShouldQueue
             return;
         }
 
+        $attempts = (int) $log->attempts;
+
         $dispatcher->dispatch($log);
 
         $log->refresh();
 
-        if ($log->status === 'retrying') {
+        // Re-queue only after a real attempt that asked for a retry. A log this run did not claim (not yet due, or
+        // another worker has it) is left to its own job and the sweeper, never re-dispatched in a loop.
+        if ($log->status === 'retrying' && (int) $log->attempts > $attempts) {
             static::dispatch($this->logId)->delay(NotifyDispatcher::backoffSeconds($log->attempts));
         }
     }

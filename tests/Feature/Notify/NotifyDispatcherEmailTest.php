@@ -16,7 +16,7 @@ class NotifyDispatcherEmailTest extends TestCase
 
     public function test_a_queued_email_log_is_sent_and_marked_sent(): void
     {
-        Mail::shouldReceive('raw')->once()->andReturnNull();
+        Mail::fake();
 
         $team = User::factory()->withPersonalTeam()->create()->currentTeam;
 
@@ -134,7 +134,7 @@ class NotifyDispatcherEmailTest extends TestCase
 
     public function test_a_mail_exception_is_caught_and_scheduled_for_retry(): void
     {
-        Mail::shouldReceive('raw')->andThrow(new \RuntimeException('Connection refused'));
+        Mail::shouldReceive('to->send')->andThrow(new \RuntimeException('Connection refused'));
 
         $team = User::factory()->withPersonalTeam()->create()->currentTeam;
 

@@ -24,6 +24,8 @@ class DeleteUser implements DeletesUsers
             $this->deleteTeams($user);
             $user->deleteProfilePhoto();
             $user->tokens->each->delete();
+            // EA-3 (D-04): in-app notifications are polymorphic (no foreign key), so they go explicitly.
+            DB::table('notifications')->where('notifiable_type', $user->getMorphClass())->where('notifiable_id', $user->id)->delete();
             $user->delete();
         });
     }

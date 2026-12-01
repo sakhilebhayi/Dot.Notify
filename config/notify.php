@@ -74,7 +74,21 @@ return [
         'breaker_cooldown' => 300,
     ],
 
+    /*
+    | EA-3 (D-01, POPIA s14): how long personal information is kept (notify:prune, daily). The owner sets the periods;
+    | these are the proposed defaults.
+    */
+    'retention' => [
+        'log_days' => (int) env('NOTIFY_RETENTION_LOG_DAYS', 90),
+        'payload_days' => (int) env('NOTIFY_RETENTION_PAYLOAD_DAYS', 30),
+        'notification_days' => (int) env('NOTIFY_RETENTION_NOTIFICATION_DAYS', 90),
+        'failed_job_days' => (int) env('NOTIFY_RETENTION_FAILED_JOB_DAYS', 30),
+    ],
+
     'delivery' => [
+        // EA-3 (E-01, POPIA s69): direct marketing needs the recipient's consent, which Dot.Notify does not record.
+        'allow_marketing' => (bool) env('NOTIFY_ALLOW_MARKETING', false),
+
         // Total sends tried per notification (first try included).
         'max_attempts' => 5,
 
