@@ -2,68 +2,100 @@
     <div class="card-head">
         <h2 class="nf-h2">Templates</h2>
         @can('create', [\App\Models\NotifyTemplate::class, auth()->user()->currentTeam])
-        <button type="button" wire:click="$toggle('showForm')" class="dot-btn dot-btn-ghost">
-            <x-icon name="draft" />
-            {{ $showForm ? 'Cancel' : 'AI Generate' }}
+        <button type="button" wire:click="{{ $showForm ? 'cancelForm' : '$set(\'showForm\', true)' }}" class="dot-btn dot-btn-ghost">
+            {{ $showForm ? 'Cancel' : '+ New template' }}
         </button>
         @endcan
     </div>
 
+    <div class="ca-notice" role="status" aria-live="polite">{{ $notice }}</div>
+
     @if($showForm)
-    <div class="nf-form">
+    <form wire:submit="saveTemplate" class="nf-form">
+        {{-- EA-4 (F-04): write it, or ask for an AI first draft; either way the text can be changed before saving. --}}
+        @if($editingId === null)
         <div class="form-grid form-grid-2">
             <div>
-                <label class="nf-label" for="template-purpose">Purpose</label>
-                <input id="template-purpose" wire:model="purpose" type="text" placeholder="Payment failed notification" class="dot-input" @error('purpose') aria-invalid="true" @enderror />
+                <label class="nf-label" for="template-purpose">AI first draft (optional): what is it for?</label>
+                <input id="template-purpose" wire:model="purpose" type="text" placeholder="Payment failed" class="dot-input" @error('purpose') aria-invalid="true" @enderror />
                 @error('purpose')<p class="nf-error">{{ $message }}</p>@enderror
             </div>
-            <div>
-                <label class="nf-label" for="template-channel">Channel</label>
-                <select id="template-channel" wire:model="channelType" class="dot-input">
-                    <option value="email">Email</option>
-                    <option value="sms">SMS</option>
-                    <option value="push">Push</option>
-                    <option value="slack">Slack</option>
-                </select>
-            </div>
-            <div class="form-span">
-                <button type="button" wire:click="generate" class="dot-btn dot-btn-primary btn-tall" wire:loading.attr="disabled" wire:target="generate">
-                    <span wire:loading.remove wire:target="generate">Generate with AI</span>
-                    <span wire:loading wire:target="generate">Generating...</span>
+            <div class="nf-form-end">
+                <button type="button" wire:click="generate" class="dot-btn dot-btn-ghost btn-tall" wire:loading.attr="disabled" wire:target="generate">
+                    <x-icon name="draft" />
+                    <span wire:loading.remove wire:target="generate">Draft with AI</span>
+                    <span wire:loading wire:target="generate">Drafting…</span>
                 </button>
             </div>
+            @if($aiError)
+                <p class="nf-error form-span" role="alert">{{ $aiError }}</p>
+            @endif
         </div>
+        @endif
 
-        @if($generatedBody)
-        <div class="form-grid">
+        <div class="form-grid form-grid-2">
             <div>
-                <label class="nf-label" for="template-name">Template Name</label>
-                <input id="template-name" wire:model="templateName" type="text" class="dot-input" placeholder="Name this template..." @error('templateName') aria-invalid="true" @enderror />
+                <label class="nf-label" for="template-name">Name</label>
+                <input id="template-name" wire:model="templateName" type="text" class="dot-input" placeholder="Payment failed" @error('templateName') aria-invalid="true" @enderror />
                 @error('templateName')<p class="nf-error">{{ $message }}</p>@enderror
             </div>
             <div>
-                @if($generatedSubject)
-                <p class="nf-draft-subject">Subject: {{ $generatedSubject }}</p>
-                @endif
-                <div class="nf-draft">{{ $generatedBody }}</div>
-                <button type="button" wire:click="saveTemplate" class="dot-btn dot-btn-primary btn-tall" wire:loading.attr="disabled" wire:target="saveTemplate">Save Template</button>
+                <label class="nf-label" for="template-channel">Sent by</label>
+                <select id="template-channel" wire:model="channelType" class="dot-input">
+                    <option value="email">Email</option>
+                    <option value="slack">Slack</option>
+                    <option value="webhook">Webhook</option>
+                    <option value="in_app">In-app</option>
+                </select>
+            </div>
+            <div class="form-span">
+                <label class="nf-label" for="template-subject">Subject</label>
+                <input id="template-subject" wire:model="generatedSubject" type="text" class="dot-input" placeholder="Payment failed for {{ '{{ invoice }}' }}" @error('generatedSubject') aria-invalid="true" @enderror />
+                @error('generatedSubject')<p class="nf-error">{{ $message }}</p>@enderror
+            </div>
+            <div class="form-span">
+                <label class="nf-label" for="template-body">Message</label>
+                <textarea id="template-body" wire:model="generatedBody" rows="6" class="dot-input" aria-describedby="template-body-help" @error('generatedBody') aria-invalid="true" @enderror></textarea>
+                <p class="nf-help" id="template-body-help">Write {{ '{{ name }}' }} where a value from the event goes. Values are shown as text; links are only made clickable when they start with https://.</p>
+                @error('generatedBody')<p class="nf-error">{{ $message }}</p>@enderror
+            </div>
+            <div class="form-span">
+                <button type="submit" class="dot-btn dot-btn-primary btn-tall" wire:loading.attr="disabled" wire:target="saveTemplate">{{ $editingId ? 'Save changes' : 'Save template' }}</button>
             </div>
         </div>
-        @endif
-    </div>
+    </form>
     @endif
 
     @if($this->templates->isEmpty())
-        <p class="nf-empty">No templates yet.@can('create', [\App\Models\NotifyTemplate::class, auth()->user()->currentTeam]) Use AI to generate your first one.@endcan</p>
+        <p class="nf-empty">No templates yet.@can('create', [\App\Models\NotifyTemplate::class, auth()->user()->currentTeam]) Write one, or let AI draft the first version.@endcan</p>
     @else
         <div class="nf-rows">
             @foreach($this->templates as $tpl)
             <div class="dot-row">
                 <div class="dot-row-main">
                     <div class="row-break nf-row-title">{{ $tpl->name }}</div>
-                    <div class="nf-row-meta">{{ ucfirst($tpl->channel_type ?? 'any') }}, updated {{ $tpl->updated_at->diffForHumans() }}</div>
+                    <div class="nf-row-meta">{{ ucfirst(str_replace('_', '-', $tpl->channel_type ?? 'any')) }}, updated {{ $tpl->updated_at->diffForHumans() }}</div>
                 </div>
-                <x-status :kind="$tpl->is_active ? 'on' : 'off'" :label="$tpl->is_active ? 'Active' : 'Inactive'" />
+                @if($confirmingDeleteId === $tpl->id)
+                <div class="nf-confirm" role="alertdialog" aria-label="Remove {{ $tpl->name }}?">
+                    <p class="nf-confirm-text">Remove {{ $tpl->name }}? Rules that use it will stop sending. Keeping it changes nothing.</p>
+                    <div class="dot-row-actions">
+                        <button type="button" wire:click="cancelDelete" class="dot-btn dot-btn-ghost dot-btn-small" x-init="$el.focus()">Keep it</button>
+                        <button type="button" wire:click="deleteTemplate({{ $tpl->id }})" class="row-action" aria-label="Confirm removing {{ $tpl->name }}">Remove</button>
+                    </div>
+                </div>
+                @else
+                <div class="dot-row-actions">
+                    <x-status :kind="$tpl->is_active ? 'on' : 'off'" :label="$tpl->is_active ? 'Active' : 'Inactive'" />
+                    @can('update', $tpl)
+                    <button type="button" wire:click="editTemplate({{ $tpl->id }})" class="dot-btn dot-btn-ghost dot-btn-small" aria-label="Edit {{ $tpl->name }}">Edit</button>
+                    <button type="button" wire:click="toggleTemplate({{ $tpl->id }})" class="dot-btn dot-btn-ghost dot-btn-small" aria-label="Toggle {{ $tpl->name }}">Toggle</button>
+                    @endcan
+                    @can('delete', $tpl)
+                    <button type="button" wire:click="confirmDelete({{ $tpl->id }})" class="row-action" aria-label="Remove {{ $tpl->name }}">Remove</button>
+                    @endcan
+                </div>
+                @endif
             </div>
             @endforeach
         </div>

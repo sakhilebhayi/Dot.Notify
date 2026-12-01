@@ -17,6 +17,12 @@ class UpdateUserProfileInformation implements UpdatesUserProfileInformation
      */
     public function update(User $user, array $input): void
     {
+        // EA-4 (F-08): with central sign-in the address belongs to InfoDot and is never changed here, whatever a
+        // crafted request sends.
+        if (\App\Support\CentralSignIn::active()) {
+            $input['email'] = $user->email;
+        }
+
         Validator::make($input, [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],

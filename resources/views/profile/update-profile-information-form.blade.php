@@ -62,7 +62,13 @@
         <!-- Email -->
         <div class="col-span-6 sm:col-span-4">
             <x-label for="email" value="{{ __('Email') }}" />
-            <x-input id="email" type="email" class="mt-1 block w-full" wire:model="state.email" required autocomplete="username" />
+            @if (\App\Support\CentralSignIn::active())
+                {{-- EA-4 (F-08): the address is InfoDot's; changing it here would only let the two drift apart. --}}
+                <x-input id="email" type="email" class="mt-1 block w-full" value="{{ $this->user->email }}" readonly aria-describedby="email-central" />
+                <p id="email-central" class="mt-2 text-sm text-gray-600 dark:text-gray-400">{{ __('Your email address comes from InfoDot. Change it there.') }}</p>
+            @else
+                <x-input id="email" type="email" class="mt-1 block w-full" wire:model="state.email" required autocomplete="username" />
+            @endif
             <x-input-error for="email" class="mt-2" />
 
             @if (Laravel\Fortify\Features::enabled(Laravel\Fortify\Features::emailVerification()) && ! $this->user->hasVerifiedEmail())

@@ -2,65 +2,64 @@
 
 namespace App\Services;
 
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+/**
+ * Optional AI first draft of a template (Anthropic). Only the stated purpose and channel type are sent, never
+ * recipient data (privacy policy §6). EA-4 (F-05, Q-01): bounded by a timeout, the answer is checked, a failure is
+ * reported to the caller (null) instead of an empty draft, and the no-AI fallback is signed by the company itself.
+ */
 class AiNotifyService
 {
-    private string $apiKey;
-
-    private string $model;
-
-    public function __construct()
-    {
-        $this->apiKey = config('services.anthropic.key', '');
-        $this->model = config('services.anthropic.model', 'claude-sonnet-4-6');
-    }
-
     /**
-     * @return array{subject: string, body: string, variables: array<string>}
+     * @return array{subject: string, body: string}|null null when the AI draft failed
      */
-    public function generateTemplate(string $purpose, string $channelType): array
+    public function generateTemplate(string $purpose, string $channelType, string $company = 'your company'): ?array
     {
-        if (empty($this->apiKey)) {
+        $key = (string) config('services.anthropic.key', '');
+
+        if ($key === '') {
             return [
                 'subject' => "Your {$purpose} notification",
-                'body' => "Hi {{ name }},\n\nThis is a notification about {$purpose}.\n\nRegards,\nThe InfoDot Team",
-                'variables' => ['name'],
+                'body' => "Hi {{ name }},\n\nThis is a notification about {$purpose}.\n\nRegards,\n{$company}",
             ];
         }
 
-        $prompt = "You are a notification copywriter for InfoDot, a B2B SaaS ecosystem.\n\n".
-            "Write a {$channelType} notification template for: {$purpose}\n\n".
-            "Return JSON: {\"subject\": \"...\", \"body\": \"...\", \"variables\": [\"var1\", \"var2\"]}\n".
-            'Use {{ variable_name }} syntax for dynamic content. Keep it professional and concise.';
+        $prompt = "You write short, plain transactional notifications for a business called {$company}.\n\n"
+            ."Write a {$channelType} notification template for: {$purpose}\n\n"
+            .'Return only JSON: {"subject": "...", "body": "..."}. Use {{ variable_name }} for dynamic content. No marketing tone.';
 
-        $response = $this->callClaude($prompt);
-        $decoded = json_decode($response, true);
+        try {
+            $response = Http::withHeaders(['x-api-key' => $key, 'anthropic-version' => '2023-06-01'])
+                ->timeout(20)
+                ->connectTimeout(5)
+                ->post('https://api.anthropic.com/v1/messages', [
+                    'model' => (string) config('services.anthropic.model', 'claude-sonnet-4-6'),
+                    'max_tokens' => 512,
+                    'messages' => [['role' => 'user', 'content' => $prompt]],
+                ]);
+        } catch (Throwable $e) {
+            Log::warning('AI template draft failed.', ['reason' => class_basename($e)]);
 
-        return is_array($decoded)
-            ? $decoded
-            : ['subject' => '', 'body' => '', 'variables' => []];
-    }
+            return null;
+        }
 
-    private function callClaude(string $prompt): string
-    {
-        $ch = curl_init('https://api.anthropic.com/v1/messages');
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_POST => true,
-            CURLOPT_HTTPHEADER => [
-                'x-api-key: '.$this->apiKey,
-                'anthropic-version: 2023-06-01',
-                'content-type: application/json',
-            ],
-            CURLOPT_POSTFIELDS => json_encode([
-                'model' => $this->model,
-                'max_tokens' => 512,
-                'messages' => [['role' => 'user', 'content' => $prompt]],
-            ]),
-        ]);
-        $body = curl_exec($ch);
-        curl_close($ch);
-        $data = json_decode((string) $body, true);
+        if (! $response->successful()) {
+            Log::warning('AI template draft failed.', ['status' => $response->status()]);
 
-        return $data['content'][0]['text'] ?? '{}';
+            return null;
+        }
+
+        $text = trim((string) ($response->json('content.0.text') ?? ''));
+        $text = (string) preg_replace('/^```(?:json)?\s*|\s*```$/', '', $text);
+        $decoded = json_decode($text, true);
+
+        if (! is_array($decoded) || ! is_string($decoded['body'] ?? null) || trim($decoded['body']) === '') {
+            return null;
+        }
+
+        return ['subject' => mb_substr((string) ($decoded['subject'] ?? ''), 0, 200), 'body' => mb_substr($decoded['body'], 0, 5000)];
     }
 }

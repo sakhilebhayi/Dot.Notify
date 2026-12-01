@@ -49,7 +49,7 @@
             <div class="form-span">
                 <label class="nf-label" for="rule-conditions">Conditions (JSON, optional)</label>
                 <textarea id="rule-conditions" wire:model="conditionsJson" rows="2" placeholder='{"amount_gt": 100}' class="dot-input dot-input-code" @error('conditionsJson') aria-invalid="true" @enderror></textarea>
-                <p class="nf-help">Domain-event conditions only — a condition may never read a recipient-activity field (last_login, inactive_days, etc.). See wiki.md §5.</p>
+                <p class="nf-help">Conditions can test the event's own values only, never what the recipient has done (such as when they last signed in).</p>
                 @error('conditionsJson')<p class="nf-error">{{ $message }}</p>@enderror
             </div>
             <div>
