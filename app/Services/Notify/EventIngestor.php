@@ -60,25 +60,42 @@ class EventIngestor
         $override = $this->resolveChannelOverride($team, $data['channel'] ?? null);
         $sensitive = array_values($data['sensitive'] ?? []);
 
+        // EA-2 (R-01): the event row and its routing commit together. If routing throws, nothing is kept, the caller
+        // gets a 5xx and its retry is a fresh attempt, never a "replay" of an event that was never routed. The insert
+        // comes first, so the transaction holds the write lock from its first statement (SQLite never has to upgrade
+        // a read lock). Delivery is enqueued only after the commit.
         try {
-            $event = NotifyInboundEvent::withoutGlobalScopes()->create([
-                'team_id' => $team->id,
-                'notify_webhook_id' => null,
-                'platform' => $data['platform'],
-                'idempotency_key' => $data['idempotency_key'],
-                // `sensitive` paths are relative to `data`; secret-looking keys are masked anywhere.
-                'payload' => Redactor::payload($data, array_map(fn (string $path) => 'data.'.$path, $sensitive)) + ($dropped === [] ? [] : ['dropped_data_keys' => $dropped]),
-                'source_event' => $data['event'],
-                'trigger_event' => $data['event'],
-                'verified_at' => now(),
-                'status' => 'received',
-            ]);
+            [$event, $log] = DB::transaction(function () use ($team, $data, $dropped, $sensitive, $override, $catalogued, $foreign, $owner) {
+                $event = NotifyInboundEvent::withoutGlobalScopes()->create([
+                    'team_id' => $team->id,
+                    'notify_webhook_id' => null,
+                    'platform' => $data['platform'],
+                    'idempotency_key' => $data['idempotency_key'],
+                    // `sensitive` paths are relative to `data`; secret-looking keys are masked anywhere.
+                    'payload' => Redactor::payload($data, array_map(fn (string $path) => 'data.'.$path, $sensitive)) + ($dropped === [] ? [] : ['dropped_data_keys' => $dropped]),
+                    'source_event' => $data['event'],
+                    'trigger_event' => $data['event'],
+                    'verified_at' => now(),
+                    'status' => 'received',
+                ]);
+
+                $log = $this->route($event, $team, $data, $override, $sensitive, $catalogued, $foreign ? $owner : null);
+
+                return [$event, $log];
+            });
         } catch (UniqueConstraintViolationException) {
             // A concurrent request with the same key won the race.
             return [$this->find($team, $data), true];
         }
 
-        $this->route($event, $team, $data, $override, $sensitive, $catalogued, $foreign ? $owner : null);
+        if ($log !== null) {
+            try {
+                DeliverNotifyLog::dispatch($log->id);
+            } catch (Throwable $e) {
+                // Queue unavailable: the log is safely 'queued' and the sweeper will enqueue it.
+                Log::warning('Ingest could not enqueue delivery; the sweeper will pick it up.', ['notify_log_id' => $log->id]);
+            }
+        }
 
         return [$event->fresh(), false];
     }
@@ -117,31 +134,34 @@ class EventIngestor
      * @param  array<string, mixed>|null  $catalogued  the catalogue entry when the event is catalogued for this platform
      * @param  string|null  $foreignOwner  the platform that owns the event when this caller is not it
      */
-    private function route(NotifyInboundEvent $event, Team $team, array $data, ?NotifyChannel $override, array $sensitive, ?array $catalogued, ?string $foreignOwner): void
+    private function route(NotifyInboundEvent $event, Team $team, array $data, ?NotifyChannel $override, array $sensitive, ?array $catalogued, ?string $foreignOwner): ?NotifyLog
     {
         if ($foreignOwner !== null) {
             $this->finish($event, 'no_rule', "\"{$data['event']}\" belongs to the {$foreignOwner} platform, not {$data['platform']}; nothing was sent.");
 
-            return;
+            return null;
         }
 
+        // A rule for the exact event wins; otherwise the rule for its catalogue family ("projects.*").
+        $triggers = array_values(array_unique([$data['event'], $catalogued['event'] ?? $data['event']]));
         $rule = NotifyRule::withoutGlobalScopes()
             ->where('team_id', $team->id)
-            ->where('trigger_event', $data['event'])
+            ->whereIn('trigger_event', $triggers)
             ->where('is_active', true)
+            ->orderByRaw('case when trigger_event = ? then 0 else 1 end', [$data['event']])
             ->orderBy('id')
             ->first();
 
         if (! $rule) {
             $this->finish($event, 'no_rule', "No active NotifyRule for trigger_event \"{$data['event']}\".");
 
-            return;
+            return null;
         }
 
         if ($rule->isOverRateCeiling()) {
             $this->finish($event, 'ignored', "Rate ceiling ({$rule->rate_ceiling_per_hour}/hour) exceeded for trigger_event \"{$data['event']}\".");
 
-            return;
+            return null;
         }
 
         // Even though the rule belongs to this team, make sure what it points at does too.
@@ -155,13 +175,13 @@ class EventIngestor
         if (! $channel || $channel->team_id !== $team->id || ! $channel->is_active) {
             $this->finish($event, 'failed', "The rule's channel is missing, inactive or belongs to another company.");
 
-            return;
+            return null;
         }
 
         if (! $template || $template->team_id !== $team->id || ! $template->is_active) {
             $this->finish($event, 'failed', "The rule's template is missing, inactive or belongs to another company.");
 
-            return;
+            return null;
         }
 
         $values = (array) ($data['data'] ?? []);
@@ -178,10 +198,14 @@ class EventIngestor
         $tidy = $catalogued !== null;
         $fullBody = $template->render($full, $tidy);
         $previewBody = $template->render($preview, $tidy);
-        $notificationType = $catalogued['notification_type'] ?? $data['notification_type'] ?? 'transactional';
+        // EA-2 (E-02): only the catalogue may call an event "security" (which no opt-out can stop); a caller's own
+        // "security" on an uncatalogued event counts as transactional.
+        $claimed = $data['notification_type'] ?? 'transactional';
+        $notificationType = $catalogued['notification_type'] ?? ($claimed === 'security' ? 'transactional' : $claimed);
         $recipient = $data['recipient']['email'] ?? $data['recipient']['user_email'];
 
-        $log = DB::transaction(function () use ($event, $team, $rule, $channel, $template, $data, $recipient, $fullBody, $previewBody, $preview, $notificationType) {
+        // Already inside the ingest transaction.
+        $log = (function () use ($event, $team, $rule, $channel, $template, $data, $recipient, $fullBody, $previewBody, $preview, $notificationType) {
             $log = NotifyLog::withoutGlobalScopes()->create([
                 'team_id' => $team->id,
                 'channel_id' => $channel->id,
@@ -201,14 +225,9 @@ class EventIngestor
             $event->update(['status' => 'routed', 'notify_log_id' => $log->id]);
 
             return $log;
-        });
+        })();
 
-        try {
-            DeliverNotifyLog::dispatch($log->id);
-        } catch (Throwable $e) {
-            // Queue unavailable: the log is safely 'queued' and the sweeper will enqueue it.
-            Log::warning('Ingest could not enqueue delivery; the sweeper will pick it up.', ['notify_log_id' => $log->id]);
-        }
+        return $log;
     }
 
     private function finish(NotifyInboundEvent $event, string $status, string $note): void

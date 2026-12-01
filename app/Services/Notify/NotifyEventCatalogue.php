@@ -63,7 +63,19 @@ class NotifyEventCatalogue
      */
     public function find(string $event, ?string $platform = null): ?array
     {
-        $found = $this->all()[$event] ?? null;
+        $all = $this->all();
+        $found = $all[$event] ?? null;
+
+        // EA-2 (R-02): a family ("sheet.*") covers every event under its prefix that has no entry of its own, for
+        // platforms whose notices are many and open-ended (Dot.Sheet, Dot.Projects).
+        if ($found === null) {
+            foreach ($all as $key => $definition) {
+                if (str_ends_with($key, '.*') && str_starts_with($event, substr($key, 0, -1)) && strlen($event) > strlen($key) - 1) {
+                    $found = $definition;
+                    break;
+                }
+            }
+        }
 
         if ($found === null || ($platform !== null && $found['platform'] !== $platform)) {
             return null;
@@ -255,6 +267,9 @@ class NotifyEventCatalogue
                 'body' => (string) $definition['template']['body'],
             ],
             'data' => array_values($definition['data']),
+            // EA-2: "members" events go only to people in the company (IngestGate); "any" may reach outside it.
+            'audience' => (string) ($definition['audience'] ?? 'any'),
+            'family' => str_ends_with($event, '.*'),
         ];
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Jobs\DeliverNotifyLog;
+use App\Models\NotifyInboundEvent;
 use App\Models\NotifyLog;
 use Illuminate\Console\Command;
 
@@ -37,6 +38,17 @@ class DispatchQueuedNotifications extends Command
                 'updated_at' => now(),
             ]);
 
+        // EA-2 (R-01): an inbound event left "received" (from before ingest became one transaction, or a webhook
+        // whose routing stopped) is made visible as failed instead of waiting forever.
+        $stranded = NotifyInboundEvent::withoutGlobalScopes()
+            ->where('status', 'received')
+            ->where('created_at', '<', now()->subMinutes(10))
+            ->update([
+                'status' => 'failed',
+                'note' => 'Routing did not finish; nothing was sent. The sending platform may send it again with a new key.',
+                'updated_at' => now(),
+            ]);
+
         $ids = NotifyLog::withoutGlobalScopes()
             ->whereIn('status', ['queued', 'retrying'])
             ->where(fn ($q) => $q->whereNull('next_retry_at')->orWhere('next_retry_at', '<=', now()))
@@ -48,7 +60,7 @@ class DispatchQueuedNotifications extends Command
             DeliverNotifyLog::dispatch($id);
         }
 
-        $this->info("Queued notification sweep complete: {$ids->count()} enqueued, {$reaped} stuck row(s) failed.");
+        $this->info("Queued notification sweep complete: {$ids->count()} enqueued, {$reaped} stuck row(s) failed, {$stranded} stranded event(s) closed.");
 
         return self::SUCCESS;
     }

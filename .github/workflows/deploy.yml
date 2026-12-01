@@ -626,10 +626,18 @@ jobs:
             done
             printf '%s' "$code"
           }
-          for PAGE in "/" "/login" "/up"; do
+          # /login is a 302 to /sso/login since the central sign-in (R-54): status() does not follow redirects,
+          # so "/" and "/up" are the 200 pages; /login is checked for its redirect below.
+          for PAGE in "/" "/up"; do
             CODE=$(status "$SITE_URL$PAGE")
             if [ "$CODE" = "200" ]; then echo "200 $SITE_URL$PAGE"; else echo "::error::$SITE_URL$PAGE answered ${CODE:-no response} (expected 200)"; FAILED=1; fi
           done
+          LOGIN=$(curl -s --max-time 30 -o /dev/null -w '%{http_code} %{redirect_url}' "$SITE_URL/login" || true)
+          case "$LOGIN" in
+            "302 $SITE_URL/sso/login"*) echo "/login -> /sso/login" ;;
+            200*) echo "::warning::/login answered 200 to the runner (the host's bot page, or central sign-in is off); check from outside." ;;
+            *) echo "::error::/login answered '$LOGIN' (expected 302 to /sso/login)"; FAILED=1 ;;
+          esac
           for ASSET in $(python3 -c "import json; m=json.load(open('public/build/manifest.json')); print(' '.join(sorted({v['file'] for v in m.values() if v.get('isEntry')} | {f for v in m.values() if v.get('isEntry') for f in v.get('css', [])})))"); do
             CODE=$(status "$SITE_URL/build/$ASSET")
             if [ "$CODE" = "200" ]; then echo "200 $SITE_URL/build/$ASSET"; else echo "::error::$SITE_URL/build/$ASSET answered ${CODE:-no response} (expected 200): the docroot is not serving the new build"; FAILED=1; fi
@@ -645,11 +653,24 @@ jobs:
           # The app folder sits inside the docroot: its .env, artisan and a
           # SQLite file must not be downloadable (Dot.Central's health check
           # does the same for its database file).
+          # EA-2 (O-11): the host's bot protection answers the runner's requests with a 200 challenge page, so a
+          # status alone proved nothing (three releases went red with nothing exposed). A path counts as served only
+          # when its first bytes ARE the file (APP_KEY= for .env, <?php for artisan, the SQLite header). The bytes
+          # are matched on the runner and never printed.
           APPDIR="$(basename "$APP_PATH")"
-          for LEAK in ".env" "artisan" "database/database.sqlite"; do
-            CODE=$(curl -s --max-time 30 -o /dev/null -w '%{http_code}' "$SITE_URL/$APPDIR/$LEAK" || true)
-            if [ "$CODE" = "200" ]; then echo "::error::$SITE_URL/$APPDIR/$LEAK answered 200: the application folder is readable over HTTP."; FAILED=1; else echo "Not served: $SITE_URL/$APPDIR/$LEAK (${CODE:-no response})"; fi
-          done
+          leak() { # $1 path, $2 extended regex that only the real file's first bytes match
+            local f="$WORK/leak" code
+            code=$(curl -s --max-time 30 -r 0-255 -o "$f" -w '%{http_code}' "$SITE_URL/$APPDIR/$1" || true)
+            if { [ "$code" = "200" ] || [ "$code" = "206" ]; } && LC_ALL=C grep -aqE "$2" "$f"; then
+              echo "::error::$SITE_URL/$APPDIR/$1 is readable over HTTP (its content was served)."; FAILED=1
+            else
+              echo "Not served: $SITE_URL/$APPDIR/$1 (${code:-no response}, content not the file)"
+            fi
+            rm -f "$f"
+          }
+          leak ".env" '^(APP_|DB_|MAIL_)[A-Z_]*='
+          leak "artisan" '^#!/usr/bin/env php|^<\?php'
+          leak "database/database.sqlite" '^SQLite format 3'
           rm -rf "$WORK"
           [ "$FAILED" -eq 0 ] || { echo "::error::Smoke check failed: the deploy is NOT healthy."; exit 1; }
           echo "== Smoke check passed."
@@ -666,9 +687,17 @@ jobs:
           KEY="$(basename "$APP_PATH")"
           sleep 5   # the web server re-reads .htaccess lazily
           BAD=0
+          # EA-2 (O-11): a 200 counts only when the body is not an HTML page (the host's bot challenge is HTML;
+          # none of these files is). Bytes are inspected on the runner, never printed.
+          TMP="$(mktemp)"
           for P in .env .env.bak-secrets artisan composer.json composer.lock database/database.sqlite storage/logs/laravel.log vendor/autoload.php phpunit.xml; do
-            CODE=$(curl -s -o /dev/null -m 15 -w '%{http_code}' "$SITE_URL/$KEY/$P" || true)
-            if [ "$CODE" = "200" ]; then echo "::error::$KEY/$P answered 200: the application folder is readable over HTTP"; BAD=1; else echo "$KEY/$P $CODE"; fi
+            CODE=$(curl -s -o "$TMP" -r 0-511 -m 15 -w '%{http_code}' "$SITE_URL/$KEY/$P" || true)
+            if { [ "$CODE" = "200" ] || [ "$CODE" = "206" ]; } && ! LC_ALL=C grep -aqiE '<!doctype html|<html' "$TMP"; then
+              echo "::error::$KEY/$P answered $CODE with its content: the application folder is readable over HTTP"; BAD=1
+            else
+              echo "$KEY/$P $CODE"
+            fi
           done
+          rm -f "$TMP"
           [ "$BAD" = 0 ] || { echo "::error::An application-folder path is served over HTTP. Put 'Require all denied' in the app folder's .htaccess (app-folder-guard.yml in InfoDot) and re-run."; exit 1; }
           echo "== Application folder not readable over HTTP."

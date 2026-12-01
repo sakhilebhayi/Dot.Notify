@@ -23,6 +23,13 @@ class EventCatalogueTest extends TestCase
             'task.escalated' => ['task_title', 'board_name', 'owner_name', 'url'],
             'task.mentioned' => ['task_title', 'board_name', 'mentioned_by', 'url'],
         ],
+        // EA-2: one family each for the platforms whose notices are open-ended.
+        'sheet' => [
+            'sheet.*' => ['business_name', 'workbook_name', 'title', 'url'],
+        ],
+        'projects' => [
+            'projects.*' => ['business_name', 'project_name', 'title', 'url'],
+        ],
         'hr' => [
             'leave.requested' => ['employee_name', 'leave_type', 'start_date', 'end_date', 'days', 'url'],
             'leave.decided' => ['leave_type', 'start_date', 'end_date', 'decision', 'decided_by', 'url'],
@@ -93,8 +100,8 @@ class EventCatalogueTest extends TestCase
         }
 
         $this->assertEqualsCanonicalizing($expected, array_keys($this->catalogue->all()));
-        $this->assertCount(17, $this->catalogue->all());
-        $this->assertSame(2, $this->catalogue->version());
+        $this->assertCount(19, $this->catalogue->all());
+        $this->assertSame(3, $this->catalogue->version());
         $this->assertSame(array_keys(self::CONTRACT), array_keys($this->catalogue->platforms()));
     }
 

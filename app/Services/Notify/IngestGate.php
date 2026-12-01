@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  *              an InfoDot outage never stops delivery).
  *  - event     a catalogued event belongs to its catalogue platform (EventIngestor already refuses a foreign one); any
  *              other event name belongs to the first platform that sent it (table notify_event_owners).
- *  - recipient for an event outside the catalogue, the recipient must be in the company: a Dot.Notify member with that
+ *  - recipient for an event outside the catalogue, or a catalogued one whose audience is "members", the recipient must be in the company: a Dot.Notify member with that
  *              address, or a person InfoDot confirms (recipient.user_uuid). Catalogued events filter their data and
  *              links to the sending platform, so they may address people outside the company (bidders, candidates).
  *
@@ -66,9 +66,16 @@ class IngestGate
      */
     public function recipient(Team $team, string $platform, string $event, array $recipient): ?array
     {
+        if (config('notify.ingest.recipients', 'members') === 'any') {
+            return null;
+        }
+
         // A catalogued event: its own platform's data is filtered; another platform's is emptied and never routed
-        // (EventIngestor records it as no_rule). Either way nothing free-form reaches the recipient.
-        if (config('notify.ingest.recipients', 'members') === 'any' || $this->catalogue->owner($event) !== null) {
+        // (EventIngestor records it as no_rule). It may reach outside the company unless the catalogue says its
+        // audience is the company's members (EA-2: the Sheet and Projects families).
+        $definition = $this->catalogue->find($event, $platform);
+
+        if (($definition !== null && $definition['audience'] !== 'members') || ($definition === null && $this->catalogue->owner($event) !== null)) {
             return null;
         }
 

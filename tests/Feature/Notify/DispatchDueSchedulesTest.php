@@ -10,6 +10,7 @@ use App\Models\NotifyTemplate;
 use App\Models\Team;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 /**
@@ -22,6 +23,13 @@ use Tests\TestCase;
 class DispatchDueSchedulesTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // EA-2 (R-06): logs are enqueued at once; these tests look at the rows, not at delivery.
+        Queue::fake();
+    }
 
     protected function tearDown(): void
     {

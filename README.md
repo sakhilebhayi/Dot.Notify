@@ -133,6 +133,8 @@ Rules for `data` on a catalogued event (anything not catalogued is accepted as b
 
 Responses are those in `wiki.md` (202/200/401/403/404/422/429/503). `status` is `routed` (queued for delivery), `no_rule` (the company has not switched this event on), `ignored` (the rule's hourly limit) or `failed` (the rule has no usable channel or template).
 
+**Dot.Sheet and Dot.Projects (EA-2).** Every notice they forward (`sheet.mention`, `sheet.approval`, `projects.task_assigned`, `projects.change_submitted`, ...) is covered by one catalogue family each, `sheet.*` and `projects.*`: data is filtered to `business_name`, `workbook_name`/`project_name`, `title` and `url` (the notice's own text is never stored or sent), and the recipient must be a member of the company. A company switches the family on under Connected apps; a rule for one exact event (`sheet.mention`) wins over the family rule. Callers should add `recipient.user_uuid` (the person's InfoDot uuid) so people who have never opened Dot.Notify can be confirmed through InfoDot.
+
 **Idempotency key.** Send the same key for the same thing and a new key for a new thing; a repeat with the same key sends nothing. Build it as `{event}:{subject id}:{recipient hash}:{bucket}`: the event name, the id of the thing it is about (task, leave request, auction, ride, invoice), a short hash of the recipient's email (so each approver of one leave request gets their own message), and a bucket for how often the same event may repeat (a date for a daily reminder, the decision timestamp or version for a decision, nothing extra for a one-off). Keys are unique per company and platform, at most 120 characters.
 
 ### How a company turns events on
