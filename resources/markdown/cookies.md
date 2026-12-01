@@ -1,12 +1,18 @@
-_Last updated: 7 August 2026_
+_Last updated: 1 December 2026_
 
-This Cookie Policy explains how **BluePin Inc** ("BluePin", "we", "us", "our") uses cookies and similar tracking technology on Dot.Notify.
+This Cookie Policy explains how **BluPin Incorporated** ("BluPin", "we", "us", "our") uses cookies and similar tracking technology on Dot.Notify.
 
 ## 1. What cookies we use
 
-Dot.Notify uses one essential cookie, `dot-notify-session`, to keep you signed in and to protect your session against cross-site request forgery. This cookie is strictly necessary for Dot.Notify to work — without it, you'd need to sign in again on every page.
+Dot.Notify uses only strictly necessary cookies. We don't use advertising or third-party analytics cookies.
 
-We don't use advertising or third-party analytics cookies.
+| Name | What it is for | How long it lasts |
+| --- | --- | --- |
+| `dotnotify-session` | Keeps you signed in as you move between pages | 2 hours of inactivity, or until you sign out |
+| `XSRF-TOKEN` | Protects the forms you submit against cross-site request forgery | 2 hours |
+| `remember_web_…` | Keeps you signed in across browser restarts, only if you chose to be remembered | Up to 5 years, or until you sign out |
+
+Your browser also stores one setting on your device (`dot-theme`, in local storage, not a cookie): whether you chose the light or dark look. It is never sent to us.
 
 ## 2. Tracking pixels and link tracking in sent notifications
 
@@ -14,11 +20,11 @@ Dot.Notify does not currently add tracking pixels or tracked links to the notifi
 
 ## 3. Why we use the session cookie
 
-The `dot-notify-session` cookie lets Dot.Notify recognise you as you move between pages after signing in, and helps protect the authenticity of requests you submit (creating channels, templates, rules, or webhooks).
+The `dotnotify-session` cookie lets Dot.Notify recognise you as you move between pages after signing in, and helps protect the authenticity of requests you submit (creating channels, templates, rules, or webhooks).
 
 ## 4. How long it lasts
 
-The session cookie lasts for the duration of your browsing session, or longer if you select "Remember me" when signing in, per your browser's session-cookie handling.
+See the table in §1.
 
 ## 5. Managing cookies
 

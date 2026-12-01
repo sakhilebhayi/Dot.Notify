@@ -2,18 +2,20 @@
 
 namespace App\Services;
 
+use App\Mail\NotifyMessage;
 use App\Models\NotifyChannel;
 use App\Models\NotifyLog;
 use App\Models\NotifyPreference;
+use App\Models\NotifySuppression;
 use App\Models\User;
 use App\Notifications\QueuedNotificationDelivered;
+use App\Services\Notify\NotifyEventCatalogue;
 use App\Services\Notify\PermanentDeliveryFailure;
 use App\Services\Notify\Redactor;
 use App\Services\Notify\SafeHttp;
 use App\Services\Notify\TransientDeliveryFailure;
 use App\Services\Notify\UnsafeUrl;
 use Illuminate\Http\Client\Response;
-use Illuminate\Mail\Message;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
@@ -98,6 +100,24 @@ class NotifyDispatcher
     private function suppressionReason(NotifyLog $log, NotifyChannel $channel): ?string
     {
         $type = $log->notification_type ?: 'transactional';
+
+        if ($channel->type === 'email') {
+            $suppressed = NotifySuppression::reasonFor($log->recipient, (int) $log->team_id, $log->event);
+
+            // EA-3: a mailbox that does not exist is never written to again, security notices included.
+            if ($suppressed === 'hard_bounce') {
+                return 'The mail server said this mailbox does not exist; it is not emailed again.';
+            }
+
+            // EA-3 (E-01, POPIA s69): direct marketing needs the recipient's consent, which Dot.Notify does not hold.
+            if ($type === 'marketing' && ! config('notify.delivery.allow_marketing', false)) {
+                return 'Marketing email is not sent: Dot.Notify holds no record of the recipient\'s consent.';
+            }
+
+            if ($suppressed === 'unsubscribed' && $type !== 'security') {
+                return 'The recipient unsubscribed from these emails.';
+            }
+        }
 
         // Security notices (sign-in alerts, password resets) are not optional.
         if ($type === 'security') {
@@ -187,13 +207,15 @@ class NotifyDispatcher
         $body = $this->text($log);
 
         try {
-            Mail::raw($body, function (Message $message) use ($log) {
-                $message->to($log->recipient)->subject($log->subject ?? 'Notification');
-            });
+            // EA-3: branded HTML and text, the sender named, and an unsubscribe for anything but a security notice.
+            Mail::to($log->recipient)->send(new NotifyMessage($log, $body, $log->team?->name, $this->platformName($log)));
         } catch (TransportExceptionInterface $e) {
             // EA-2 (R-04): the mail server refused for good (5xx: no such mailbox, rejected) is not retried for 43
             // minutes; a temporary refusal (4xx) or a lost connection is.
             if (self::isPermanentSmtpRefusal($e)) {
+                // EA-3: and the address is not emailed again (a hard bounce harms the sending domain for every app).
+                NotifySuppression::record(NotifySuppression::hash($log->recipient), null, '', 'hard_bounce');
+
                 throw new PermanentDeliveryFailure('The mail server refused the message permanently: '.Redactor::scrubError($e->getMessage()));
             }
 
@@ -302,5 +324,18 @@ class NotifyDispatcher
         }
 
         return $code >= 510 && $code <= 599;
+    }
+
+    /** The Dot app that raised the event ("Dot.Sheet"), from the catalogue or the event's first sender. */
+    private function platformName(NotifyLog $log): ?string
+    {
+        if (! $log->event) {
+            return null;
+        }
+
+        $key = app(NotifyEventCatalogue::class)->owner($log->event)
+            ?? DB::table('notify_event_owners')->where('event', $log->event)->value('platform');
+
+        return $key ? (string) (config("ecosystem.platforms.{$key}.name") ?? null) ?: null : null;
     }
 }

@@ -527,6 +527,8 @@ html.dark .nf-gate-logo.nf-logo-dark { display:block; }
 .nf-gate-slip { margin-top:1.5rem; padding:1.75rem 1.75rem 2rem; }
 .nf-gate-title { margin:0; font-size:1.75rem; line-height:1.15; font-weight:700; letter-spacing:-0.015em; text-wrap:balance; overflow-wrap:break-word; }
 p.nf-gate-body { margin:0.875rem 0 0; font-size:1.0625rem; line-height:1.55; color:var(--ink-2); max-width:36rem; text-wrap:pretty; }
+.nf-gate-actions { display:flex; flex-wrap:wrap; align-items:center; gap:0.75rem 1.25rem; margin-top:1.5rem; } /* EA-3 unsubscribe: one primary, one quiet choice */
+.nf-gate-slip .nf-gate-actions .nf-primary { margin:0; }
 .nf-gate-ticks { grid-template-columns:repeat(2,minmax(0,1fr)); margin:1.25rem 0 0; }
 .nf-gate-slip .nf-primary { margin-top:1.5rem; }
 .nf-gate-others { margin-top:2.5rem; }

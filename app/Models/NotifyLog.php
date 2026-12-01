@@ -54,6 +54,8 @@ class NotifyLog extends Model
 
     protected $casts = [
         'body' => 'encrypted',
+        // EA-3 (D-02): what the message said is the recipient's personal information.
+        'body_preview' => 'encrypted',
         'attempts' => 'integer',
         'next_retry_at' => 'datetime',
         'last_attempt_at' => 'datetime',

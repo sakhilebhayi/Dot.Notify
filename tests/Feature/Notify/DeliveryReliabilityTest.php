@@ -145,24 +145,24 @@ class DeliveryReliabilityTest extends TestCase
         $this->assertSame('transactional', NotifyLog::withoutGlobalScopes()->firstOrFail()->notification_type);
     }
 
-    private function emailLog(): NotifyLog
+    private function emailLog(string $recipient = 'nobody@example.test'): NotifyLog
     {
         return NotifyLog::withoutGlobalScopes()->create([
             'team_id' => $this->team->id, 'channel_id' => NotifyChannel::withoutGlobalScopes()->value('id'),
-            'recipient' => 'nobody@example.test', 'subject' => 'Hi', 'body_preview' => 'Hello', 'status' => 'queued',
+            'recipient' => $recipient, 'subject' => 'Hi', 'body_preview' => 'Hello', 'status' => 'queued',
         ]);
     }
 
     public function test_a_permanent_smtp_refusal_fails_at_once_and_a_temporary_one_is_retried(): void
     {
-        Mail::shouldReceive('raw')->once()->andThrow(new TransportException('Expected response code "250" but got code "550", with message "550 5.1.1 No such user".', 550));
+        Mail::shouldReceive('to->send')->once()->andThrow(new TransportException('Expected response code "250" but got code "550", with message "550 5.1.1 No such user".', 550));
         $log = $this->emailLog();
         app(NotifyDispatcher::class)->dispatch($log);
         $this->assertSame('failed', $log->fresh()->status);
         $this->assertStringContainsString('refused the message permanently', $log->fresh()->failure_reason);
 
-        Mail::shouldReceive('raw')->once()->andThrow(new TransportException('Expected response code "250" but got code "421", with message "421 try later".', 421));
-        $second = $this->emailLog();
+        Mail::shouldReceive('to->send')->once()->andThrow(new TransportException('Expected response code "250" but got code "421", with message "421 try later".', 421));
+        $second = $this->emailLog('busy@example.test'); // the first address is now a known hard bounce
         app(NotifyDispatcher::class)->dispatch($second);
         $this->assertSame('retrying', $second->fresh()->status);
     }
