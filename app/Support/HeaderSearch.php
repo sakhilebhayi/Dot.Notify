@@ -9,6 +9,7 @@ use App\Models\NotifyRule;
 use App\Models\NotifyTemplate;
 use App\Models\User;
 use App\Services\Notify\NotifyEventCatalogue;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -170,16 +171,22 @@ class HeaderSearch
      * @param  \Illuminate\Database\Eloquent\Builder<*>  $query
      * @return array{key: string, label: string, items: array<int, array<string, mixed>>, more: int}
      */
+    /** EA-6 (P-04): past this many matches the page says "1,000+" instead of counting every row of a big log. */
+    public const COUNT_CAP = 1000;
+
     private static function group(string $key, string $label, $query, int $limit, callable $row): array
     {
-        $total = (clone $query)->reorder()->count();
+        $model = $query->getModel();
+        $bounded = (clone $query)->reorder()->select($model->getQualifiedKeyName())->limit(self::COUNT_CAP + 1)->toBase();
+        $total = DB::query()->fromSub($bounded, 'matches')->count();
         $rows = $query->limit($limit)->get();
 
         return [
             'key' => $key,
             'label' => $label,
             'items' => $rows->map($row)->all(),
-            'more' => max(0, $total - $limit),
+            'more' => max(0, min($total, self::COUNT_CAP) - $limit),
+            'capped' => $total > self::COUNT_CAP,
         ];
     }
 }
