@@ -16,6 +16,7 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Mail\Message;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Throwable;
 
 /**
@@ -185,9 +186,19 @@ class NotifyDispatcher
 
         $body = $this->text($log);
 
-        Mail::raw($body, function (Message $message) use ($log) {
-            $message->to($log->recipient)->subject($log->subject ?? 'Notification');
-        });
+        try {
+            Mail::raw($body, function (Message $message) use ($log) {
+                $message->to($log->recipient)->subject($log->subject ?? 'Notification');
+            });
+        } catch (TransportExceptionInterface $e) {
+            // EA-2 (R-04): the mail server refused for good (5xx: no such mailbox, rejected) is not retried for 43
+            // minutes; a temporary refusal (4xx) or a lost connection is.
+            if (self::isPermanentSmtpRefusal($e)) {
+                throw new PermanentDeliveryFailure('The mail server refused the message permanently: '.Redactor::scrubError($e->getMessage()));
+            }
+
+            throw $e;
+        }
     }
 
     /**
@@ -279,5 +290,17 @@ class NotifyDispatcher
             'next_retry_at' => null,
             'body' => null,
         ])->save();
+    }
+
+    /** An SMTP reply code 5xx (other than 50x command errors, which are ours) means the message will never be accepted. */
+    public static function isPermanentSmtpRefusal(TransportExceptionInterface $e): bool
+    {
+        $code = (int) $e->getCode();
+
+        if ($code === 0 && preg_match('/\bcode "?(\d{3})"?/i', $e->getMessage(), $m) === 1) {
+            $code = (int) $m[1];
+        }
+
+        return $code >= 510 && $code <= 599;
     }
 }

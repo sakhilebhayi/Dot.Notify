@@ -2,6 +2,7 @@
 
 use App\Console\Commands\DispatchDueSchedules;
 use App\Console\Commands\DispatchQueuedNotifications;
+use App\Console\Commands\Heartbeat;
 use App\Console\Commands\PublishMetrics;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -16,9 +17,10 @@ Artisan::command('inspire', function () {
 // docs/superpowers/specs/2026-08-09-queued-notification-dispatch-design.md.
 // Every minute, not daily: a notification platform needs timely delivery,
 // not a periodic health check.
+// EA-2 (R-03): the overlap lock expires after 5 minutes, so a run killed by the host cannot stop delivery for a day.
 Schedule::command(DispatchQueuedNotifications::class)
     ->everyMinute()
-    ->withoutOverlapping();
+    ->withoutOverlapping(5);
 
 // NotifySchedule's cron_expression is evaluated to-the-minute (see
 // NotifySchedule::isDueAt()), so this also has to run every minute, not on
@@ -26,7 +28,10 @@ Schedule::command(DispatchQueuedNotifications::class)
 // minute.
 Schedule::command(DispatchDueSchedules::class)
     ->everyMinute()
-    ->withoutOverlapping();
+    ->withoutOverlapping(5);
+
+// EA-2: proof the scheduler runs. /up reads it (EA-7); kept under the essential-only cron order ("heartbeat").
+Schedule::command(Heartbeat::class)->everyMinute();
 
 // Daily aggregate snapshot for Dot.Analytics (counts from the delivery log, per company). Queued; sends nothing
 // until ANALYTICS_INGEST_URL and ANALYTICS_INGEST_SECRET are set. Needs a queue worker, like delivery does.

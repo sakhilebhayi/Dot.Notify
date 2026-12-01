@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\DeliverNotifyLog;
 use App\Models\NotifyInboundEvent;
 use App\Models\NotifyLog;
 use App\Models\NotifyRule;
@@ -168,6 +169,13 @@ class WebhookInboundController extends Controller
             'status' => 'routed',
             'notify_log_id' => $log->id,
         ]);
+
+        // EA-2 (R-06): delivered at once; the sweeper still catches a log that could not be enqueued.
+        try {
+            DeliverNotifyLog::dispatch($log->id);
+        } catch (\Throwable) {
+            // Left queued for the sweeper.
+        }
 
         return response()->json(['status' => 'received'], 200);
     }

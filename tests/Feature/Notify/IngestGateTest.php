@@ -154,11 +154,12 @@ class IngestGateTest extends TestCase
 
     public function test_an_event_name_belongs_to_the_first_platform_that_sent_it(): void
     {
-        $this->send()->assertStatus(202);
+        // An event name outside the catalogue (sheet.* and projects.* are catalogued families since EA-2).
+        $this->send(['event' => 'acme.alert'])->assertStatus(202);
 
-        // Dot.Projects holds its own secret, but sheet.mention is Dot.Sheet's.
-        $this->send([], 'projects', self::PROJECTS)->assertStatus(422)->assertJsonPath('error', 'event_belongs_to_another_platform');
-        $this->assertSame('sheet', DB::table('notify_event_owners')->where('event', 'sheet.mention')->value('platform'));
+        // Dot.Projects holds its own secret, but acme.alert was first sent by Dot.Sheet.
+        $this->send(['event' => 'acme.alert'], 'projects', self::PROJECTS)->assertStatus(422)->assertJsonPath('error', 'event_belongs_to_another_platform');
+        $this->assertSame('sheet', DB::table('notify_event_owners')->where('event', 'acme.alert')->value('platform'));
     }
 
     public function test_a_catalogued_event_may_address_someone_outside_the_company(): void

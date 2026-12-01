@@ -38,7 +38,7 @@
 return [
 
     // 2: the events of platforms that have left the ecosystem were removed. No remaining event or key changed.
-    'version' => 2,
+    'version' => 3,
 
     // Longest string kept for any data value (longer values are cut and end in an ellipsis).
     'max_value_length' => 500,
@@ -96,6 +96,41 @@ return [
                     'body' => "You were mentioned on a task on {{ board_name }}.\n\nTask: {{ task_title }}\nMentioned by: {{ mentioned_by }}\n\nOpen the task: {{ url }}",
                 ],
                 'data' => ['task_title', 'board_name', 'mentioned_by', 'url'],
+            ],
+        ],
+
+        // EA-2 (R-02): Dot.Sheet and Dot.Projects forward every in-app notice ("sheet.mention", "projects.task_assigned",
+        // "projects.change_submitted", ...). One family each: the title only, never the notice's text, to a member of
+        // the company only (audience members).
+        'sheet' => [
+            'sheet.*' => [
+                'label' => 'Workbook notices',
+                'description' => 'Mentions in comments and approvals waiting in a workbook. Tells the person named. Only the notice title is sent; the detail stays in Dot.Sheet.',
+                'channel' => 'email',
+                'recipient' => 'user',
+                'audience' => 'members',
+                'notification_type' => 'transactional',
+                'template' => [
+                    'subject' => '{{ title }}',
+                    'body' => "{{ title }}\n\nWorkbook: {{ workbook_name }}\nBusiness: {{ business_name }}\n\nOpen the workbook: {{ url }}",
+                ],
+                'data' => ['business_name', 'workbook_name', 'title', 'url'],
+            ],
+        ],
+
+        'projects' => [
+            'projects.*' => [
+                'label' => 'Project notices',
+                'description' => 'Assignments, comments, approvals, escalations and due dates in a project. Tells the person named. Only the notice title is sent; the detail stays in Dot.Projects.',
+                'channel' => 'email',
+                'recipient' => 'user',
+                'audience' => 'members',
+                'notification_type' => 'transactional',
+                'template' => [
+                    'subject' => '{{ title }}',
+                    'body' => "{{ title }}\n\nProject: {{ project_name }}\nBusiness: {{ business_name }}\n\nOpen the project: {{ url }}",
+                ],
+                'data' => ['business_name', 'project_name', 'title', 'url'],
             ],
         ],
 

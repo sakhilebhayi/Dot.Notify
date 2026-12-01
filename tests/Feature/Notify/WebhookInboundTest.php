@@ -11,6 +11,7 @@ use App\Models\NotifyWebhook;
 use App\Models\Team;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 /**
@@ -30,6 +31,8 @@ class WebhookInboundTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // EA-2 (R-06): logs are enqueued at once; these tests look at the rows, not at delivery.
+        Queue::fake();
 
         $user = User::factory()->withPersonalTeam()->create();
         $this->team = $user->currentTeam;
