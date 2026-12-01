@@ -165,7 +165,7 @@
                     <h2 class="nf-h2" id="batches-title">Recent batches</h2>
                 </div>
                 @if($recentBatches->isEmpty())
-                    <p class="nf-empty">No bulk sends yet. Batches you create will show up here with how many were sent.</p>
+                    <p class="nf-empty">No bulk sends yet. When a Dot app sends to many people at once, the run shows here with how many were sent.</p>
                 @else
                     <div class="nf-rows">
                         @foreach($recentBatches as $batch)

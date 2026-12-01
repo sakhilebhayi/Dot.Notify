@@ -20,9 +20,13 @@
         @else
             <div>
                 @foreach($this->notifications as $notification)
-                <div role="button" tabindex="0" @class(['notif-row', 'is-read' => $notification->read_at]) wire:click="markAsRead('{{ $notification->id }}')" wire:keydown.enter="markAsRead('{{ $notification->id }}')" wire:keydown.space.prevent="markAsRead('{{ $notification->id }}')">
-                    <div class="notif-title">@unless($notification->read_at)<span class="visually-hidden">Unread: </span>@endunless{{ $notification->data['title'] ?? 'Notification' }}</div>
-                    <div class="notif-body">{{ $notification->data['message'] ?? '' }}</div>
+                {{-- EA-4 (F-09): each notice opens where it happened; marking it read is its own control. --}}
+                <div @class(['notif-row', 'is-read' => $notification->read_at])>
+                    <a class="notif-title" href="{{ $notification->data['url'] ?? route('dashboard') }}" wire:click="markAsRead('{{ $notification->id }}')">@unless($notification->read_at)<span class="visually-hidden">Unread: </span>@endunless{{ $notification->data['title'] ?? 'Notification' }}</a>
+                    <div class="notif-body">{{ \Illuminate\Support\Str::limit($notification->data['message'] ?? '', 160) }}</div>
+                    @unless($notification->read_at)
+                    <button type="button" class="nf-linkbtn" wire:click="markAsRead('{{ $notification->id }}')">Mark read<span class="visually-hidden"> {{ $notification->data['title'] ?? '' }}</span></button>
+                    @endunless
                 </div>
                 @endforeach
             </div>

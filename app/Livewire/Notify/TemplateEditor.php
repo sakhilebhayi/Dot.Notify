@@ -24,6 +24,16 @@ class TemplateEditor extends Component
 
     public string $generatedSubject = '';
 
+    /** EA-4 (F-04): the template being edited, or null for a new one. */
+    public ?int $editingId = null;
+
+    public ?int $confirmingDeleteId = null;
+
+    /** EA-4 (F-05): why the AI draft did not come back, shown to the person who asked. */
+    public string $aiError = '';
+
+    public string $notice = '';
+
     /**
      * currentTeam is null for a user with no team (e.g. a freshly
      * registered user who hasn't created/joined one, or one removed from
@@ -63,11 +73,17 @@ class TemplateEditor extends Component
             'channelType' => 'required|string',
         ]);
 
-        $service = new AiNotifyService;
-        $result = $service->generateTemplate($this->purpose, $this->channelType);
+        $this->aiError = '';
+        $result = app(AiNotifyService::class)->generateTemplate($this->purpose, $this->channelType, $team->name);
 
-        $this->generatedSubject = $result['subject'] ?? '';
-        $this->generatedBody = $result['body'] ?? '';
+        if ($result === null) {
+            $this->aiError = 'The AI draft did not come back. Write the template yourself, or try again in a minute.';
+
+            return;
+        }
+
+        $this->generatedSubject = $result['subject'];
+        $this->generatedBody = $result['body'];
     }
 
     public function saveTemplate(): void
@@ -86,18 +102,82 @@ class TemplateEditor extends Component
 
         $this->validate([
             'templateName' => 'required|string|max:100',
-            'generatedBody' => 'required|string',
-        ]);
+            'generatedSubject' => 'nullable|string|max:200',
+            'generatedBody' => 'required|string|max:5000',
+            'channelType' => 'required|in:email,webhook,slack,in_app',
+        ], [], ['generatedBody' => 'message', 'generatedSubject' => 'subject']);
 
-        NotifyTemplate::create([
-            'team_id' => $team->id,
+        $values = [
             'name' => $this->templateName,
-            'subject' => $this->generatedSubject,
+            'subject' => $this->generatedSubject !== '' ? $this->generatedSubject : null,
             'body' => $this->generatedBody,
             'channel_type' => $this->channelType,
-        ]);
+        ];
 
-        $this->reset(['templateName', 'purpose', 'generatedBody', 'generatedSubject', 'showForm']);
+        if ($this->editingId !== null) {
+            $template = NotifyTemplate::findOrFail($this->editingId);
+            Gate::authorize('update', $template);
+            $template->update($values);
+            $this->notice = "{$template->name} saved.";
+        } else {
+            NotifyTemplate::create($values + ['team_id' => $team->id]);
+            $this->notice = "{$this->templateName} added.";
+        }
+
+        $this->reset(['templateName', 'purpose', 'generatedBody', 'generatedSubject', 'showForm', 'editingId', 'aiError']);
+        unset($this->templates);
+    }
+
+    /** EA-4 (F-04): open a saved template in the same form. */
+    public function editTemplate(int $id): void
+    {
+        $template = NotifyTemplate::findOrFail($id);
+        Gate::authorize('update', $template);
+
+        $this->editingId = $template->id;
+        $this->templateName = $template->name;
+        $this->generatedSubject = (string) $template->subject;
+        $this->generatedBody = (string) $template->body;
+        $this->channelType = in_array($template->channel_type, ['email', 'webhook', 'slack', 'in_app'], true) ? $template->channel_type : 'email';
+        $this->showForm = true;
+        $this->resetValidation();
+    }
+
+    public function cancelForm(): void
+    {
+        $this->reset(['templateName', 'purpose', 'generatedBody', 'generatedSubject', 'showForm', 'editingId', 'aiError']);
+        $this->resetValidation();
+    }
+
+    public function toggleTemplate(int $id): void
+    {
+        $template = NotifyTemplate::findOrFail($id);
+        Gate::authorize('update', $template);
+        $template->update(['is_active' => ! $template->is_active]);
+        $this->notice = $template->is_active ? "{$template->name} is on." : "{$template->name} is off: rules that use it stop sending.";
+        unset($this->templates);
+    }
+
+    public function confirmDelete(int $id): void
+    {
+        $template = NotifyTemplate::findOrFail($id);
+        Gate::authorize('delete', $template);
+        $this->confirmingDeleteId = $template->id;
+    }
+
+    public function cancelDelete(): void
+    {
+        $this->confirmingDeleteId = null;
+    }
+
+    public function deleteTemplate(int $id): void
+    {
+        $this->confirmingDeleteId = null;
+        $template = NotifyTemplate::findOrFail($id);
+        Gate::authorize('delete', $template);
+        $name = $template->name;
+        $template->delete();
+        $this->notice = "{$name} removed.";
         unset($this->templates);
     }
 

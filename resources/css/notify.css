@@ -274,10 +274,10 @@ button.nav-item { width:100%; border:0; background:none; font-family:inherit; te
 .bell-panel { color:var(--ink); font-size:var(--dot-text-body-sm-size); line-height:var(--dot-text-body-sm-lh); position:absolute; top:calc(100% + 8px); right:0; width:340px; max-height:420px; overflow-y:auto; background:var(--sheet); border:1px solid var(--rule-strong); border-radius:var(--r-2); box-shadow:var(--lift); z-index:50; }
 .bell-head { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:0.75rem 1rem; border-bottom:1px solid var(--rule); font-weight:700; }
 .bell-empty { margin:0; padding:1.5rem 1rem; color:var(--ink-2); font-size:0.875rem; }
-.notif-row { padding:0.75rem 1rem; border-bottom:1px solid var(--rule); cursor:pointer; }
+.notif-row { padding:0.75rem 1rem; border-bottom:1px solid var(--rule); }
 .notif-row:hover { background:var(--sheet-2); }
 .notif-row.is-read { color:var(--ink-3); }
-.notif-title { font-size:0.875rem; font-weight:700; }
+.notif-title { display:block; font-size:0.875rem; font-weight:700; color:inherit; text-decoration:none; } a.notif-title:hover { text-decoration:underline; text-underline-offset:3px; } a.notif-title:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
 .notif-row.is-read .notif-title { font-weight:500; }
 .notif-body { font-size:0.8125rem; color:var(--ink-2); margin-top:2px; line-height:1.45; }
 .nf-linkbtn { background:none; border:0; padding:0; font:inherit; font-size:0.8125rem; font-weight:600; color:var(--pen); cursor:pointer; text-decoration:underline; text-underline-offset:3px; border-radius:var(--r-0); }
@@ -598,3 +598,8 @@ p.nf-gate-body { margin:0.875rem 0 0; font-size:1.0625rem; line-height:1.55; col
     .ca-event { display:block; margin-left:0; margin-top:.15rem; }
     .ca-switchline { gap:.75rem; }
 }
+
+/* EA-4: a destination form opened under its channel row */
+.nf-inline-form { margin:0.25rem 0 1rem; padding-left:2.25rem; }
+@media (max-width: 640px) { .nf-inline-form { padding-left:0; } }
+.nf-form-end { display:flex; align-items:flex-end; }

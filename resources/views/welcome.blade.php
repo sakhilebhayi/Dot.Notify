@@ -11,7 +11,7 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>Dot.Notify — The shared last mile of the Dot Ecosystem</title>
-        <meta name="description" content="Send, track, and optimise notifications across email, SMS, push, webhook, Slack, and in-app — with a full audit trail from queue to delivery.">
+        <meta name="description" content="Route your company's notifications from every Dot app by email, webhook, Slack and in-app, with a record of every attempt.">
 
         <!-- Favicon -->
         <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon-32x32.png') }}">
@@ -160,7 +160,7 @@
                     </h1>
 
                     <p class="text-lg text-[var(--mist)] leading-relaxed max-w-xl mb-10">
-                        A platform tells us an event happened. We decide, per team-configured rule, who gets told, on what channel, with what copy — email, SMS, push, webhook, Slack, or in-app — and log the full journey from queue to delivery.
+                        A platform tells us an event happened. We decide, per team-configured rule, who gets told, on what channel, with what copy — email, webhook, Slack or in-app — and record every attempt, from the queue to the channel accepting it.
                     </p>
 
                     @guest
@@ -180,10 +180,6 @@
             <div class="relative z-10 w-full border-t border-[var(--line)] bg-[#12190f]/60 backdrop-blur-sm">
                 <div class="max-w-[1400px] mx-auto px-5 sm:px-8 py-4 flex flex-wrap gap-x-8 gap-y-2 font-mono text-[11px] tracking-[0.14em] uppercase text-[var(--mist)]">
                     <span>Email</span>
-                    <span class="text-[var(--green)]">·</span>
-                    <span>SMS</span>
-                    <span class="text-[var(--green)]">·</span>
-                    <span>Push</span>
                     <span class="text-[var(--green)]">·</span>
                     <span>Webhook</span>
                     <span class="text-[var(--green)]">·</span>
@@ -207,12 +203,12 @@
                 <div class="grid md:grid-cols-2 border-t border-[var(--line)]">
                     @php
                         $features = [
-                            ['tag' => 'Channels', 'title' => 'Multi-channel delivery', 'body' => 'Configure email, SMS, push, webhook, Slack, and in-app delivery per team, and route to whichever one fits the moment.'],
-                            ['tag' => 'Templates', 'title' => 'AI-assisted templates', 'body' => 'Draft message copy with variable interpolation, reused across every rule and channel. Falls back to a usable stub if AI drafting is unavailable — it never blocks a send.'],
+                            ['tag' => 'Channels', 'title' => 'Multi-channel delivery', 'body' => 'Configure email, webhook, Slack and in-app channels per company, test each one, and route every event to the one that fits.'],
+                            ['tag' => 'Templates', 'title' => 'Your words, or an AI first draft', 'body' => 'Write message copy with placeholders for values from the event, or start from an AI draft and edit it. Reused across every rule and channel.'],
                             ['tag' => 'Routing', 'title' => 'Rule-based routing', 'body' => 'Map any trigger event to a template and a channel, with conditions — per team, not a global default.'],
                             ['tag' => 'Audit', 'title' => 'Full delivery audit trail', 'body' => 'Every notification — queued, sending, retrying, sent, failed, or suppressed by an opt-out — logged per recipient with its reason and attempt count.'],
-                            ['tag' => 'Inbound', 'title' => 'Signature-verified webhooks', 'body' => 'A per-webhook token plus an HMAC-SHA256 signature translate a third-party event into one of your own trigger events.'],
-                            ['tag' => 'Volume', 'title' => 'Batches & schedules', 'body' => 'Bulk sends with progress tracking, plus recurring sends tied to a cron expression and timezone.'],
+                            ['tag' => 'Recipients', 'title' => 'Unsubscribe built in', 'body' => 'Every email except a security notice carries a one-click unsubscribe that works without an account, and an address that bounces is not written to again.'],
+                            ['tag' => 'Reliability', 'title' => 'Retried, never sent twice', 'body' => 'A failed send is retried with backoff, each message is claimed by one worker at a time, and a platform resending an event is recognised and not sent again.'],
                         ];
                     @endphp
                     @foreach ($features as $i => $f)
@@ -233,10 +229,10 @@
                     <div class="reveal" data-reveal>
                         <p class="font-mono text-xs tracking-[0.18em] uppercase text-[var(--amber)] mb-4">Delivery pipeline</p>
                         <h2 class="font-display font-semibold text-3xl sm:text-4xl text-[var(--paper)] leading-tight mb-5">
-                            We're the only platform that sees the whole journey
+                            One record for every send
                         </h2>
                         <p class="text-[var(--mist)] leading-relaxed max-w-sm">
-                            Every send walks the same statuses, whatever triggered it — a batch, a rule, or a signed inbound webhook.
+                            Every send walks the same statuses, whatever triggered it. "Sent" means the channel accepted it: Dot.Notify claims no opens, clicks or inbox delivery it cannot see.
                         </p>
                     </div>
 
