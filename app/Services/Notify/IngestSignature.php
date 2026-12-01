@@ -25,7 +25,12 @@ class IngestSignature
         // Always do the HMAC, even for an unconfigured platform, so a blank-secret
         // platform costs the same as a wrong signature.
         $key = $secret !== '' ? $secret : hash('sha256', 'notify-ingest-unconfigured-platform');
-        $expected = 'sha256='.hash_hmac('sha256', $timestamp.'.'.$request->getContent(), $key);
+        // EA-1 (S-11): a caller that sends X-InfoDot-Signature-Version: 2 signs "{timestamp}.{METHOD}.{path}.{body}",
+        // so a signature cannot be replayed against another endpoint. Version 1 (timestamp and body) stays accepted.
+        $signed = $request->header('X-InfoDot-Signature-Version') === '2'
+            ? $timestamp.'.'.strtoupper($request->getMethod()).'.'.'/'.ltrim($request->path(), '/').'.'.$request->getContent()
+            : $timestamp.'.'.$request->getContent();
+        $expected = 'sha256='.hash_hmac('sha256', $signed, $key);
 
         $fresh = $timestamp !== 0 && abs(now()->timestamp - $timestamp) <= (int) config('notify.ingest.tolerance', 300);
 

@@ -558,7 +558,7 @@ class CompanyEntitlementTest extends TestCase
         Queue::fake();
         $secret = Str::random(32);
         config(['notify.ingest.secrets' => ['finance' => $secret], 'notify.ingest.rate_limit_per_minute' => 100]);
-        $raw = json_encode(['platform' => 'finance', 'company_uuid' => self::ACME, 'event' => 'invoice.reminder', 'recipient' => ['email' => 'amara@example.test'], 'data' => ['name' => 'Amara', 'number' => 'INV-7'], 'idempotency_key' => 'inv-7']);
+        $raw = json_encode(['platform' => 'finance', 'company_uuid' => self::ACME, 'event' => 'invoice.reminder', 'recipient' => ['email' => $owner->email], 'data' => ['name' => 'Amara', 'number' => 'INV-7'], 'idempotency_key' => 'inv-7']);
         $timestamp = now()->timestamp;
 
         $this->call('POST', '/api/ingest/events', [], [], [], [
@@ -910,7 +910,7 @@ class CompanyEntitlementTest extends TestCase
         Queue::fake();
         $secret = Str::random(32);
         config(['notify.ingest.secrets' => ['finance' => $secret], 'notify.ingest.rate_limit_per_minute' => 100]);
-        $raw = json_encode(['platform' => 'finance', 'company_uuid' => self::ACME, 'event' => 'invoice.reminder', 'recipient' => ['email' => 'amara@example.test'], 'data' => ['name' => 'Amara', 'number' => 'INV-9'], 'idempotency_key' => 'inv-9']);
+        $raw = json_encode(['platform' => 'finance', 'company_uuid' => self::ACME, 'event' => 'invoice.reminder', 'recipient' => ['email' => $owner->email], 'data' => ['name' => 'Amara', 'number' => 'INV-9'], 'idempotency_key' => 'inv-9']);
         $timestamp = now()->timestamp;
 
         $this->call('POST', '/api/ingest/events', [], [], [], [

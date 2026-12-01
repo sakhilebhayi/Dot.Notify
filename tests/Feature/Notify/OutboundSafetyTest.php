@@ -58,6 +58,12 @@ class OutboundSafetyTest extends TestCase
             'ipv6 unique local fd' => ['http://[fd12:3456::1]/hook'],
             'ipv6 link local' => ['http://[fe80::1]/hook'],
             'ipv4 mapped loopback' => ['http://[::ffff:127.0.0.1]/hook'],
+            // EA-1 (S-10)
+            'nat64 loopback' => ['http://[64:ff9b::7f00:1]/hook'],
+            '6to4 loopback' => ['http://[2002:7f00:1::]/hook'],
+            'teredo' => ['http://[2001:0:4136:e378:8000:63bf:3fff:fdd2]/hook'],
+            'site local' => ['http://[fec0::1]/hook'],
+            'ipv4 compatible' => ['http://[::7f00:1]/hook'],
             'decimal ip' => ['http://2130706433/hook'],
             'hex ip' => ['http://0x7f000001/hook'],
             'short ip' => ['http://127.1/hook'],

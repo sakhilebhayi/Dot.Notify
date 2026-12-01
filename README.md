@@ -121,7 +121,17 @@ Rules for `data` on a catalogued event (anything not catalogued is accepted as b
 - A catalogued event is only accepted from the platform that owns it (Dot.HR cannot send `task.assigned`); from another platform it is recorded as `no_rule` and nothing it sent is kept.
 - `notification_type` is taken from the catalogue for catalogued events (all `transactional` today); the caller's value is ignored.
 
-Responses are those in `wiki.md` (202/200/401/404/422/429). `status` is `routed` (queued for delivery), `no_rule` (the company has not switched this event on), `ignored` (the rule's hourly limit) or `failed` (the rule has no usable channel or template).
+**Who may be sent what (EA-1).** Once the signature is proved:
+
+- The company must hold the calling platform, as InfoDot says (`403 {"error":"platform_not_held"}`). When InfoDot does not answer, the event is accepted.
+- An event name outside the catalogue belongs to the first platform that sent it (`422 {"error":"event_belongs_to_another_platform"}` for anyone else).
+- An event outside the catalogue goes only to someone in the company: a Dot.Notify member with that address, or a person InfoDot confirms when the caller adds `"recipient": {"email": "...", "user_uuid": "<their InfoDot user uuid>"}`. Otherwise `422 {"error":"recipient_not_member"}`; if InfoDot cannot be asked, `503 {"error":"membership_unknown"}` with `Retry-After: 60`, so the calling platform's outbox tries again. Catalogued events (filtered data, links only to the calling platform) may address people outside the company. `NOTIFY_INGEST_RECIPIENTS=any` turns the member check off.
+- `channel` may pick another of the company's channels of the same kind as the rule's channel only.
+- Optional: send `X-InfoDot-Signature-Version: 2` and sign `"{timestamp}.POST./api/ingest/events.{raw body}"`, so a signature is bound to this endpoint. During a secret change, `NOTIFY_INGEST_SECRET_<KEY>_PREVIOUS` is accepted beside the new one.
+
+**Inbound webhooks (EA-1).** `POST /webhooks/{token}` needs `X-Dot-Timestamp` (unix seconds, within 5 minutes) and `X-Dot-Signature: <hex hmac_sha256("{timestamp}.{raw body}", signing secret)>` (`sha256=` prefix optional). Each signature is accepted once. A webhook may only address a member of the company; secret-looking fields are masked before storage.
+
+Responses are those in `wiki.md` (202/200/401/403/404/422/429/503). `status` is `routed` (queued for delivery), `no_rule` (the company has not switched this event on), `ignored` (the rule's hourly limit) or `failed` (the rule has no usable channel or template).
 
 **Idempotency key.** Send the same key for the same thing and a new key for a new thing; a repeat with the same key sends nothing. Build it as `{event}:{subject id}:{recipient hash}:{bucket}`: the event name, the id of the thing it is about (task, leave request, auction, ride, invoice), a short hash of the recipient's email (so each approver of one leave request gets their own message), and a bucket for how often the same event may repeat (a date for a daily reminder, the decision timestamp or version for a decision, nothing extra for a one-off). Keys are unique per company and platform, at most 120 characters.
 

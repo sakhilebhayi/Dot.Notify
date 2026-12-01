@@ -145,7 +145,11 @@ class EventIngestor
         }
 
         // Even though the rule belongs to this team, make sure what it points at does too.
-        $channel = $override ?? ($rule->channel_id ? NotifyChannel::withoutGlobalScopes()->find($rule->channel_id) : null);
+        $ruleChannel = $rule->channel_id ? NotifyChannel::withoutGlobalScopes()->find($rule->channel_id) : null;
+
+        // EA-1 (S-03): a caller may pick WHICH of the company's channels carries the event, but not move it to another
+        // kind of channel than the company's rule chose (an email rule stays email, never a webhook or Slack).
+        $channel = $override !== null && ($ruleChannel === null || $override->type === $ruleChannel->type) ? $override : $ruleChannel;
         $template = $rule->template_id ? NotifyTemplate::withoutGlobalScopes()->find($rule->template_id) : null;
 
         if (! $channel || $channel->team_id !== $team->id || ! $channel->is_active) {

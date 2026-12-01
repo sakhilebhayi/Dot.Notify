@@ -36,7 +36,10 @@ class SafeHttp
 
         $options = [];
         if (! filter_var($target['host'], FILTER_VALIDATE_IP) && defined('CURLOPT_RESOLVE')) {
-            $options['curl'] = [CURLOPT_RESOLVE => ["{$target['host']}:{$target['port']}:{$target['ip']}"]];
+            // EA-1 (S-10): pin to every address that passed the guard (all of them did), IPv6 in brackets, so curl
+            // can never pick an address the guard did not see.
+            $addresses = implode(',', array_map(fn (string $ip) => str_contains($ip, ':') ? "[{$ip}]" : $ip, $target['ips']));
+            $options['curl'] = [CURLOPT_RESOLVE => ["{$target['host']}:{$target['port']}:{$addresses}"]];
         }
 
         return Http::timeout($timeout)
