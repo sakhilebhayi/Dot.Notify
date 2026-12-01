@@ -1,17 +1,17 @@
-_Last updated: 7 August 2026_
+_Last updated: 1 December 2026_
 
-This Privacy Policy explains how **BluePin Inc** ("BluePin", "we", "us", "our"), the company responsible for Dot.Notify, collects, uses, stores, and shares personal information when you use Dot.Notify and the wider Dot Ecosystem it connects to. It is written to align with South Africa's **Protection of Personal Information Act 4 of 2013 ("POPIA")**.
+This Privacy Policy explains how **BluPin Incorporated** ("BluPin", "we", "us", "our"), the company responsible for Dot.Notify, collects, uses, stores, and shares personal information when you use Dot.Notify and the wider Dot Ecosystem it connects to. It is written to align with South Africa's **Protection of Personal Information Act 4 of 2013 ("POPIA")**.
 
 Dot.Notify is the Dot Ecosystem's shared notification last mile — it sends, tracks, and routes notifications on behalf of other platforms. That shapes this Policy differently from most of our other platforms.
 
 ## 1. Who we are
 
-BluePin Inc is the responsible party for the personal information described in this Policy. Our Information Officer can be reached at privacy@infodot.co.za for any question, request, or concern about your personal information.
+BluPin Incorporated is the responsible party for the personal information described in this Policy. Our Information Officer can be reached at privacy@infodot.co.za for any question, request, or concern about your personal information.
 
 ## 2. Two kinds of personal information Dot.Notify handles
 
-- **Your account information**, if you sign in to Dot.Notify to configure channels, templates, and rules for your team — here, BluePin is the **responsible party**, and this Policy governs how we handle it.
-- **Recipient and notification data**, when another Dot Ecosystem platform (or a team's own configured trigger) asks Dot.Notify to deliver a notification. Here, the platform or team that triggered the notification is the responsible party for the recipient's contact details and message content, and BluePin acts as an **operator**, sending and tracking that notification on their instructions. If you received a notification and have a question about why, contact the platform or team that sent it, not Dot.Notify directly.
+- **Your account information**, if you sign in to Dot.Notify to configure channels, templates, and rules for your team — here, BluPin is the **responsible party**, and this Policy governs how we handle it.
+- **Recipient and notification data**, when another Dot Ecosystem platform (or a team's own configured trigger) asks Dot.Notify to deliver a notification. Here, the platform or team that triggered the notification is the responsible party for the recipient's contact details and message content, and BluPin acts as an **operator**, sending and tracking that notification on their instructions. If you received a notification and have a question about why, contact the platform or team that sent it, not Dot.Notify directly.
 
 ## 3. What we collect (account holders)
 
@@ -25,10 +25,13 @@ BluePin Inc is the responsible party for the personal information described in t
 
 When a team or another platform triggers a notification, we process:
 
-- **Recipient details** — whatever contact information the channel requires (an email address, phone number, push token, Slack workspace/channel, or webhook URL), supplied by the triggering team, not collected by us directly from the recipient.
+- **Recipient details** — the email address a notification is sent to (or, for a team's Slack or webhook channel, that destination), supplied by the triggering team or platform, not collected by us directly from the recipient. Dot.Notify does not send SMS or push notifications and holds no phone numbers or push tokens.
 - **Message content** — the subject and body of the notification, built from a team's own template.
 - **Delivery and engagement status** — whether a notification was queued, sent, retried, or suppressed by an opt-out, and whether it failed, with the reason. Dot.Notify does not currently track opens or clicks (no tracking pixel or link redirect is added to messages); if that changes, this policy will be updated first.
 - **Notification preferences** — if you're the recipient and also have a Dot Ecosystem account, your opt-in/opt-out choice per notification type and channel is recorded and respected.
+- **Unsubscribes and undeliverable addresses** — every email except a security notice carries a link to stop that kind of email, or all email, from the company that sent it; it works without an account. When you use it, or when a mail server tells us an address does not exist, we keep a one-way hash of the address (not the address itself) so it is not emailed again.
+
+Dot.Notify does not send marketing email: a message marked as marketing is not sent, because we hold no record of the recipient's consent (POPIA section 69). Message previews and the data platforms send us are encrypted at rest.
 
 We process this data only as instructed by the team or platform that triggered the notification — we don't use it for our own marketing, and we don't sell it.
 
@@ -39,6 +42,8 @@ Some teams configure Dot.Notify to receive events directly from third-party syst
 ## 6. AI-assisted template drafting
 
 Dot.Notify offers an optional AI drafting assistant for notification templates. When used, only the template's stated purpose and channel type are sent to Anthropic's API to generate a suggested subject/body structure — actual recipient data is never included in that request. When AI drafting isn't configured or available, a deterministic non-AI template is generated instead, entirely on our own infrastructure.
+
+Anthropic processes that request in the United States. That is a transfer of information outside South Africa (POPIA section 72); it carries no recipient data and happens only when a team member chooses to draft with AI.
 
 ## 7. Why we process your information
 
@@ -59,17 +64,26 @@ Channels, templates, rules, and delivery logs are scoped to the team that owns t
 
 ## 10. How long we keep your information
 
-We keep account and team-configuration data for as long as your account or team is active. Delivery logs are kept to provide the audit trail teams rely on; if you delete your account or a team removes a configuration, the associated data is removed, except where we're required by law to retain certain records for longer.
+- **Account and team configuration** (channels, templates, rules, webhooks): for as long as your account or team is active.
+- **Delivery log** (recipient address, subject, message, status): 90 days, then deleted. A message still being delivered is kept until it is sent or has failed.
+- **What platforms and webhooks sent us**: 30 days.
+- **In-app notifications**: 90 days after you have read them; all of yours are deleted with your account.
+- **Failed delivery jobs**: 30 days.
+- **Unsubscribes and undeliverable addresses**: kept as a one-way hash for as long as they are needed to honour them.
+
+Deleting your account deletes your profile, your in-app notifications and your preferences straight away, except where the law requires us to keep a record for longer.
 
 ## 11. Security
 
-We apply reasonable technical and organisational measures to protect personal information, including encrypted password storage, team-scoped access control, HMAC-signed inbound webhook verification, and single-use SSO tokens for ecosystem sign-in. No system is perfectly secure, and we can't guarantee absolute security.
+We apply reasonable technical and organisational measures to protect personal information, including encrypted password storage, team-scoped access control, signed and replay-protected server-to-server requests and inbound webhooks, encryption of channel secrets, message previews and inbound data at rest, and single-use SSO tokens for ecosystem sign-in.
+
+**Who else handles the information:** our hosting provider (servers in which the application, its database and its outgoing mail server run) and, only when a team member uses AI drafting, Anthropic (§6). Notifications are sent from no-reply@infodot.co.za. No system is perfectly secure, and we can't guarantee absolute security.
 
 ## 12. Your rights under POPIA
 
 Subject to applicable law, you have the right to:
 
-- request access to the personal information we hold about you;
+- request access to the personal information we hold about you (signed-in users can download it themselves from their profile page: "Download my data");
 - request correction of inaccurate or incomplete information;
 - request deletion of your personal information;
 - object to our processing of your personal information in certain circumstances; and
@@ -79,7 +93,7 @@ If your request concerns a notification you received rather than a Dot.Notify ac
 
 ## 13. Cookies
 
-Dot.Notify uses a session cookie to keep you signed in. See our Cookie Policy for details.
+Dot.Notify uses strictly necessary cookies to keep you signed in and protect your requests. See our Cookie Policy for details.
 
 ## 14. Changes to this Policy
 

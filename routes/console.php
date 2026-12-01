@@ -3,6 +3,7 @@
 use App\Console\Commands\DispatchDueSchedules;
 use App\Console\Commands\DispatchQueuedNotifications;
 use App\Console\Commands\Heartbeat;
+use App\Console\Commands\PruneNotifyData;
 use App\Console\Commands\PublishMetrics;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -40,3 +41,11 @@ Schedule::command(PublishMetrics::class)
     ->timezone('UTC')
     ->withoutOverlapping()
     ->onOneServer();
+
+// EA-3 (D-01, POPIA s14): remove personal information past its retention period. It sends nothing, so under the
+// owner's essential-only cron order (config/dot_cron.php) it is paused until the owner adds it to the essential list
+// or lifts the order; `php artisan notify:prune` can be run by hand meanwhile.
+Schedule::command(PruneNotifyData::class)
+    ->dailyAt('02:30')
+    ->timezone('UTC')
+    ->withoutOverlapping(60);

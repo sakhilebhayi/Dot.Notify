@@ -1,6 +1,6 @@
 _Last updated: 7 August 2026_
 
-These Terms of Service ("Terms") govern your use of Dot.Notify, operated by **BluePin Inc** ("BluePin", "we", "us", "our"). By creating an account or using Dot.Notify, you agree to these Terms.
+These Terms of Service ("Terms") govern your use of Dot.Notify, operated by **BluPin Incorporated** ("BluPin", "we", "us", "our"). By creating an account or using Dot.Notify, you agree to these Terms.
 
 ## 1. What Dot.Notify is
 
@@ -45,7 +45,7 @@ Dot.Notify is provided "as is," without warranties of any kind, express or impli
 
 ## 10. Limitation of liability
 
-To the fullest extent permitted by law, BluePin Inc will not be liable for any indirect, incidental, or consequential damages arising from your use of Dot.Notify, including damages arising from undelivered notifications or from the content of notifications you send.
+To the fullest extent permitted by law, BluPin Incorporated will not be liable for any indirect, incidental, or consequential damages arising from your use of Dot.Notify, including damages arising from undelivered notifications or from the content of notifications you send.
 
 ## 11. Changes to these Terms
 

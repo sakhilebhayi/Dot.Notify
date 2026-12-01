@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\Auth\EcosystemAuthController;
+use App\Http\Controllers\DataExportController;
 use App\Http\Controllers\RealtimeHealthController;
+use App\Http\Controllers\UnsubscribeController;
 use App\Http\Controllers\WebhookInboundController;
 use App\Http\Middleware\EnsureCompanyEntitled;
 use App\Models\NotifyBatch;
@@ -48,10 +50,22 @@ Route::post('/webhooks/{token}', [WebhookInboundController::class, 'receive'])
     ->middleware('throttle:30,1')
     ->name('webhooks.receive');
 
+// EA-3 (E-01): unsubscribe from a company's emails, for anyone (no account needed). The link in every email is
+// signed and names the company, the event and a hash of the address. Opening it only asks; the POST records the
+// choice (also the one-click POST mail clients send for List-Unsubscribe-Post).
+Route::match(['get', 'post'], '/unsubscribe', UnsubscribeController::class)
+    ->middleware(['signed', 'throttle:30,1'])
+    ->name('notify.unsubscribe');
+
 // Real-time infrastructure health check -- unauthenticated like Laravel's
 // own /up, for uptime monitors/load balancers.
 Route::get('/up/realtime', [RealtimeHealthController::class, 'check'])
     ->name('health.realtime');
+
+// EA-3 (D-04): a person's own data, outside the company entitlement check (it is theirs, whichever company).
+Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'throttle:6,1'])
+    ->get('/user/data-export', DataExportController::class)
+    ->name('profile.data-export');
 
 Route::middleware([
     'auth:sanctum',

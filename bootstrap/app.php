@@ -22,6 +22,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // WebhookInboundController instead. Exempt only this path.
         $middleware->validateCsrfTokens(except: [
             'webhooks/*',
+            // EA-3: one-click unsubscribe (RFC 8058) is a POST from a mail client; the signed URL is the proof.
+            'unsubscribe',
         ]);
 
         // R-50: broadcasting auth honours the company's entitlement too (see the class).

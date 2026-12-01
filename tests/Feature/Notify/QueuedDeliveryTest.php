@@ -194,7 +194,7 @@ class QueuedDeliveryTest extends TestCase
     public function test_a_mail_transport_error_is_transient(): void
     {
         Queue::fake();
-        Mail::shouldReceive('raw')->once()->andThrow(new \RuntimeException('smtp connection refused'));
+        Mail::shouldReceive('to->send')->once()->andThrow(new \RuntimeException('smtp connection refused'));
         $log = $this->emailLog();
 
         $this->runJob($log);

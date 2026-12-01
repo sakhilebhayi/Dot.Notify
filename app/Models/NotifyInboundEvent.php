@@ -40,7 +40,8 @@ class NotifyInboundEvent extends Model
     ];
 
     protected $casts = [
-        'payload' => 'array',
+        // EA-3 (D-02): encrypted at rest (it may hold names and addresses).
+        'payload' => 'encrypted:array',
         'verified_at' => 'datetime',
     ];
 

@@ -15,7 +15,7 @@ class DispatchQueuedNotificationsTest extends TestCase
 
     public function test_only_queued_logs_are_dispatched(): void
     {
-        Mail::shouldReceive('raw')->once()->andReturnNull();
+        Mail::fake();
 
         $team = User::factory()->withPersonalTeam()->create()->currentTeam;
 
@@ -53,7 +53,7 @@ class DispatchQueuedNotificationsTest extends TestCase
 
     public function test_multiple_queued_logs_across_channel_types_are_each_dispatched_independently(): void
     {
-        Mail::shouldReceive('raw')->once()->andReturnNull();
+        Mail::fake();
 
         $team = User::factory()->withPersonalTeam()->create()->currentTeam;
 
