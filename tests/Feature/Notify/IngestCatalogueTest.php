@@ -223,7 +223,8 @@ class IngestCatalogueTest extends TestCase
         Queue::fake();
         $this->enable('tasks', 'task.assigned');
 
-        $response = $this->send($this->assignedPayload(['event' => 'task.archived', 'idempotency_key' => 'archived-1']));
+        // Outside the catalogue the recipient must be in the company (EA-1): the owner is.
+        $response = $this->send($this->assignedPayload(['event' => 'task.archived', 'idempotency_key' => 'archived-1', 'recipient' => ['email' => $this->team->owner->email]]));
 
         $response->assertStatus(202)->assertJsonPath('status', 'no_rule');
         $this->assertSame(0, NotifyLog::withoutGlobalScopes()->count());

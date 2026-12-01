@@ -34,6 +34,11 @@ class WebhookInboundTest extends TestCase
         $user = User::factory()->withPersonalTeam()->create();
         $this->team = $user->currentTeam;
 
+        // EA-1 (S-05, S-06): signatures carry a timestamp, and a webhook may only address people in the company.
+        $this->freezeTime();
+        $this->withHeader('X-Dot-Timestamp', (string) now()->timestamp);
+        $this->team->users()->attach(User::factory()->create(['email' => 'ops@example.com']), ['role' => 'editor']);
+
         $this->webhook = NotifyWebhook::create([
             'team_id' => $this->team->id,
             'name' => 'Stripe Events',
@@ -48,7 +53,7 @@ class WebhookInboundTest extends TestCase
     {
         $body = json_encode($payload);
         $secret = $secret ?? $this->webhook->signing_secret;
-        $signature = hash_hmac('sha256', $body, $secret);
+        $signature = hash_hmac('sha256', now()->timestamp.'.'.$body, $secret);
 
         return [$body, $signature];
     }
@@ -137,17 +142,19 @@ class WebhookInboundTest extends TestCase
             'is_active' => true,
         ]);
 
-        $payload = ['event' => 'payment.failed', 'recipient' => 'ops@example.com'];
-        [, $signature] = $this->sign($payload);
-
-        // First two requests are under the ceiling and route normally.
+        // Each request is a distinct delivery (a repeated signature is a replay and creates nothing).
         for ($i = 0; $i < 2; $i++) {
+            $payload = ['event' => 'payment.failed', 'recipient' => 'ops@example.com', 'n' => $i];
+            [, $signature] = $this->sign($payload);
             $this->postJson(
                 "/webhooks/{$this->webhook->endpoint_token}",
                 $payload,
                 ['X-Dot-Signature' => $signature]
             )->assertStatus(200);
         }
+
+        $payload = ['event' => 'payment.failed', 'recipient' => 'ops@example.com', 'n' => 2];
+        [, $signature] = $this->sign($payload);
 
         $this->assertSame(2, NotifyLog::where('team_id', $this->team->id)->count());
 
@@ -251,5 +258,75 @@ class WebhookInboundTest extends TestCase
             $payload,
             ['X-Dot-Signature' => $signature]
         )->assertStatus(429);
+    }
+
+    private function rule(): void
+    {
+        $channel = NotifyChannel::create(['team_id' => $this->team->id, 'type' => 'email', 'name' => 'Ops Email']);
+        $template = NotifyTemplate::create(['team_id' => $this->team->id, 'name' => 'Payment Failed', 'subject' => 'Failed: {{ invoice }}', 'body' => 'Payment failed for {{ invoice }}', 'channel_type' => 'email']);
+        NotifyRule::create(['team_id' => $this->team->id, 'template_id' => $template->id, 'channel_id' => $channel->id, 'trigger_event' => 'payment.failed', 'is_active' => true]);
+    }
+
+    public function test_a_stale_timestamp_is_rejected(): void
+    {
+        $payload = ['event' => 'payment.failed'];
+        $body = json_encode($payload);
+        $old = now()->timestamp - 301;
+
+        $this->postJson("/webhooks/{$this->webhook->endpoint_token}", $payload, [
+            'X-Dot-Timestamp' => (string) $old,
+            'X-Dot-Signature' => hash_hmac('sha256', $old.'.'.$body, $this->webhook->signing_secret),
+        ])->assertStatus(401);
+
+        $this->assertSame(0, NotifyInboundEvent::count());
+    }
+
+    public function test_a_body_only_signature_is_no_longer_accepted(): void
+    {
+        $payload = ['event' => 'payment.failed'];
+
+        $this->postJson("/webhooks/{$this->webhook->endpoint_token}", $payload, [
+            'X-Dot-Signature' => hash_hmac('sha256', json_encode($payload), $this->webhook->signing_secret),
+        ])->assertStatus(401);
+    }
+
+    public function test_a_replayed_request_creates_nothing_the_second_time(): void
+    {
+        $this->rule();
+        $payload = ['event' => 'payment.failed', 'recipient' => 'ops@example.com', 'invoice' => 'INV-1'];
+        [, $signature] = $this->sign($payload);
+
+        for ($i = 0; $i < 3; $i++) {
+            $this->postJson("/webhooks/{$this->webhook->endpoint_token}", $payload, ['X-Dot-Signature' => 'sha256='.$signature])->assertStatus(200);
+        }
+
+        $this->assertSame(1, NotifyInboundEvent::count());
+        $this->assertSame(1, NotifyLog::count());
+    }
+
+    public function test_a_recipient_outside_the_company_is_refused_and_nothing_is_sent(): void
+    {
+        $this->rule();
+        $payload = ['event' => 'payment.failed', 'recipient' => 'stranger@elsewhere.test', 'invoice' => 'INV-2'];
+        [, $signature] = $this->sign($payload);
+
+        $this->postJson("/webhooks/{$this->webhook->endpoint_token}", $payload, ['X-Dot-Signature' => $signature])->assertStatus(200);
+
+        $this->assertSame(0, NotifyLog::count());
+        $this->assertSame('ignored', NotifyInboundEvent::first()->status);
+    }
+
+    public function test_secret_looking_fields_are_masked_and_the_log_carries_the_event_and_a_rendered_subject(): void
+    {
+        $this->rule();
+        $payload = ['event' => 'payment.failed', 'recipient' => 'ops@example.com', 'invoice' => 'INV-3', 'api_key' => 'sk_live_supersecret'];
+        [, $signature] = $this->sign($payload);
+
+        $this->postJson("/webhooks/{$this->webhook->endpoint_token}", $payload, ['X-Dot-Signature' => $signature])->assertStatus(200);
+
+        $this->assertStringNotContainsString('sk_live_supersecret', json_encode(NotifyInboundEvent::first()->payload));
+        $log = NotifyLog::first();
+        $this->assertSame('payment.failed', $log->event);
+        $this->assertSame('Failed: INV-3', $log->subject);
     }
 }

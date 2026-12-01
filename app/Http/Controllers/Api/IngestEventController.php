@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Team;
 use App\Services\Notify\EventIngestor;
+use App\Services\Notify\IngestGate;
 use App\Services\Notify\IngestSignature;
 use App\Services\Notify\InvalidEventData;
 use App\Services\Notify\UnknownChannel;
@@ -26,7 +27,9 @@ use Illuminate\Validation\Rule;
  * Responses: 202 {id, status} for a new event, 200 {id, status} for a replay of
  * the same (company, platform, idempotency_key), 404 for an unknown company,
  * 422 for a bad payload, channel or (for a catalogued event) data, 429 when the platform+company rate limit
- * is hit. status is routed (queued for delivery), no_rule (company has no
+ * is hit. EA-1: 403 platform_not_held (InfoDot says the company does not hold the calling platform), 422
+ * event_belongs_to_another_platform, 422 recipient_not_member (an uncatalogued event addressed outside the company),
+ * 503 membership_unknown (InfoDot could not confirm the recipient; try again later). status is routed (queued for delivery), no_rule (company has no
  * active rule for the event: nothing sent, and no rule is ever created here),
  * ignored (rule rate ceiling) or failed (rule unusable).
  */
@@ -34,7 +37,7 @@ class IngestEventController extends Controller
 {
     private const EVENT_NAME = '/^[A-Za-z0-9][A-Za-z0-9._:\-]*$/';
 
-    public function __invoke(Request $request, EventIngestor $ingestor): JsonResponse
+    public function __invoke(Request $request, EventIngestor $ingestor, IngestGate $gate): JsonResponse
     {
         $raw = $request->getContent();
 
@@ -47,8 +50,9 @@ class IngestEventController extends Controller
 
         $platform = is_string($decoded['platform'] ?? null) ? strtolower($decoded['platform']) : '';
         $secret = (string) (config('notify.ingest.secrets')[$platform] ?? '');
+        $previous = (string) (config('notify.ingest.previous_secrets')[$platform] ?? '');
 
-        if (! IngestSignature::valid($request, $secret)) {
+        if (! IngestSignature::valid($request, $secret) && ($previous === '' || ! IngestSignature::valid($request, $previous))) {
             return response()->json(['error' => 'invalid_request'], 401);
         }
 
@@ -59,6 +63,7 @@ class IngestEventController extends Controller
             'recipient' => ['required', 'array'],
             'recipient.email' => ['nullable', 'string', 'email', 'max:254'],
             'recipient.user_email' => ['nullable', 'string', 'email', 'max:254'],
+            'recipient.user_uuid' => ['nullable', 'uuid'],
             'data' => ['nullable', 'array'],
             'idempotency_key' => ['required', 'string', 'max:120'],
             'channel' => ['nullable', function (string $attribute, mixed $value, \Closure $fail) {
@@ -94,6 +99,18 @@ class IngestEventController extends Controller
 
         if (! $team) {
             return response()->json(['error' => 'not_found'], 404);
+        }
+
+        // EA-1: the company must hold the calling platform, the event name must be the platform's own, and an
+        // uncatalogued event may only go to someone in the company (see IngestGate).
+        $refusal = $gate->company($team, $platform)
+            ?? $gate->event($platform, $data['event'])
+            ?? $gate->recipient($team, $platform, $data['event'], (array) $data['recipient']);
+
+        if ($refusal !== null) {
+            [$status, $code] = $refusal;
+
+            return response()->json(['error' => $code], $status, $status === 503 ? ['Retry-After' => 60] : []);
         }
 
         try {

@@ -22,6 +22,9 @@ class UrlGuard
         '172.16.0.0/12', '192.0.0.0/24', '192.0.2.0/24', '192.168.0.0/16', '198.18.0.0/15',
         '198.51.100.0/24', '203.0.113.0/24', '224.0.0.0/4', '240.0.0.0/4',
         '::/128', '::1/128', 'fc00::/7', 'fe80::/10', 'ff00::/8', '2001:db8::/32',
+        // EA-1 (S-10): IPv6 forms that carry or reach an IPv4 address or a site network: NAT64, 6to4, Teredo,
+        // deprecated site-local, discard-only, and IPv4-compatible.
+        '64:ff9b::/96', '64:ff9b:1::/48', '2002::/16', '2001::/32', 'fec0::/10', '100::/64', '::/96',
     ];
 
     /** @var Closure(string): array<int, string> */

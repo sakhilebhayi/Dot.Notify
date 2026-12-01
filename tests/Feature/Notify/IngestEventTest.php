@@ -52,6 +52,14 @@ class IngestEventTest extends TestCase
 
         [$this->acme, $this->acmeChannel] = $this->tenant(self::ACME);
         [$this->globex, $this->globexChannel] = $this->tenant(self::GLOBEX);
+
+        // EA-1: an event outside the catalogue goes only to people in the company. The people these tests address
+        // are members of both companies (the member check itself is tested in IngestGateTest).
+        foreach (['amara@example.test', 'bongani@example.test'] as $email) {
+            $person = User::factory()->create(['email' => $email]);
+            $this->acme->users()->attach($person, ['role' => 'editor']);
+            $this->globex->users()->attach($person, ['role' => 'editor']);
+        }
     }
 
     /** @return array{0: Team, 1: NotifyChannel} */
@@ -250,10 +258,12 @@ class IngestEventTest extends TestCase
         Queue::fake();
 
         $this->signedPost($this->payload())->assertStatus(202);
-        $this->signedPost($this->payload(['platform' => 'files']), ['secret' => self::OTHER_SECRET])->assertStatus(202);
+        // Another platform sends its own event (EA-1: invoice.reminder is Dot.Finance's) under the same key.
+        $this->signedPost($this->payload(['platform' => 'files', 'event' => 'document.reminder']), ['secret' => self::OTHER_SECRET])->assertStatus(202);
         $this->signedPost($this->payload(['company_uuid' => self::GLOBEX]))->assertStatus(202);
 
-        $this->assertSame(3, NotifyLog::withoutGlobalScopes()->count());
+        $this->assertSame(3, NotifyInboundEvent::withoutGlobalScopes()->where('idempotency_key', 'inv-7-overdue-1')->count());
+        $this->assertSame(2, NotifyLog::withoutGlobalScopes()->count());
     }
 
     public function test_the_database_enforces_one_event_per_team_platform_and_key(): void
@@ -294,7 +304,7 @@ class IngestEventTest extends TestCase
         $this->signedPost($this->payload(['idempotency_key' => 'k4']))->assertStatus(429)->assertHeader('Retry-After');
         // Another company and another platform have their own budget.
         $this->signedPost($this->payload(['company_uuid' => self::GLOBEX, 'idempotency_key' => 'k5']))->assertStatus(202);
-        $this->signedPost($this->payload(['platform' => 'files', 'idempotency_key' => 'k6']), ['secret' => self::OTHER_SECRET])->assertStatus(202);
+        $this->signedPost($this->payload(['platform' => 'files', 'event' => 'document.reminder', 'idempotency_key' => 'k6']), ['secret' => self::OTHER_SECRET])->assertStatus(202);
         $this->assertSame(0, NotifyInboundEvent::withoutGlobalScopes()->where('idempotency_key', 'k4')->count());
     }
 
@@ -328,14 +338,18 @@ class IngestEventTest extends TestCase
         $this->assertSame(0, NotifyLog::withoutGlobalScopes()->count());
     }
 
-    public function test_the_caller_can_pick_one_of_its_own_companys_channels_by_name(): void
+    public function test_the_caller_can_pick_one_of_its_own_companys_channels_of_the_same_kind_by_name(): void
     {
         Queue::fake();
-        $slack = NotifyChannel::create(['team_id' => $this->acme->id, 'type' => 'slack', 'name' => 'Ops Slack', 'config' => ['webhook_url' => 'https://hooks.slack.test/x']]);
+        $second = NotifyChannel::create(['team_id' => $this->acme->id, 'type' => 'email', 'name' => 'Billing mailbox']);
+        NotifyChannel::create(['team_id' => $this->acme->id, 'type' => 'slack', 'name' => 'Ops Slack', 'config' => ['webhook_url' => 'https://hooks.slack.test/x']]);
 
-        $this->signedPost($this->payload(['channel' => 'Ops Slack']))->assertStatus(202);
+        $this->signedPost($this->payload(['channel' => 'Billing mailbox']))->assertStatus(202);
+        $this->assertSame($second->id, NotifyLog::withoutGlobalScopes()->latest('id')->firstOrFail()->channel_id);
 
-        $this->assertSame($slack->id, NotifyLog::withoutGlobalScopes()->firstOrFail()->channel_id);
+        // EA-1 (S-03): the rule sends by email, so a Slack channel named by the caller is not used.
+        $this->signedPost($this->payload(['channel' => 'Ops Slack', 'idempotency_key' => 'slack-try']))->assertStatus(202);
+        $this->assertSame($this->acmeChannel->id, NotifyLog::withoutGlobalScopes()->latest('id')->firstOrFail()->channel_id);
     }
 
     public function test_a_rule_pointing_at_another_teams_channel_is_not_followed(): void

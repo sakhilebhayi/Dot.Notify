@@ -172,4 +172,16 @@ class NotifyDispatcherWebhookTest extends TestCase
         $this->assertSame('failed', $log->status);
         $this->assertSame('Slack channel has no configured webhook URL.', $log->failure_reason);
     }
+
+    public function test_slack_text_from_a_payload_cannot_become_a_link_or_a_mention(): void
+    {
+        Http::fake(['https://hooks.slack.example/abc' => Http::response(['ok' => true], 200)]);
+        $team = User::factory()->withPersonalTeam()->create()->currentTeam;
+        $channel = NotifyChannel::create(['team_id' => $team->id, 'type' => 'slack', 'name' => 'Slack', 'config' => ['webhook_url' => 'https://hooks.slack.example/abc']]);
+        $log = NotifyLog::create(['team_id' => $team->id, 'channel_id' => $channel->id, 'recipient' => '#general', 'subject' => 'Alert', 'body_preview' => 'Pay at <https://evil.test|your bank> & <!channel>', 'status' => 'queued']);
+
+        app(NotifyDispatcher::class)->dispatch($log);
+
+        Http::assertSent(fn ($request) => $request['text'] === 'Alert: Pay at &lt;https://evil.test|your bank&gt; &amp; &lt;!channel&gt;');
+    }
 }

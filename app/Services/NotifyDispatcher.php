@@ -170,6 +170,10 @@ class NotifyDispatcher
         $body = $this->text($log);
         $text = $log->subject ? "{$log->subject}: {$body}" : $body;
 
+        // EA-1 (S-15): Slack reads <...> as links and mentions; escape the three control characters so values from a
+        // payload are shown as text, never turned into a link or an @channel.
+        $text = str_replace(['&', '<', '>'], ['&amp;', '&lt;', '&gt;'], $text);
+
         $this->assertAccepted($this->post($url, ['text' => $text]), 'Slack webhook');
     }
 

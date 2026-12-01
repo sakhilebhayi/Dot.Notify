@@ -30,6 +30,32 @@ return [
         'rate_limit_per_minute' => (int) env('NOTIFY_INGEST_RATE_LIMIT', 120),
 
         'max_body_bytes' => 65536,
+
+        /*
+        | EA-1 (S-11): a platform's previous secret, accepted beside the current one while the platform is moved to
+        | a new secret. Leave blank outside a rotation.
+        */
+        'previous_secrets' => collect($platformKeys)
+            ->mapWithKeys(fn (string $key) => [$key => (string) env('NOTIFY_INGEST_SECRET_'.strtoupper($key).'_PREVIOUS', '')])
+            ->all(),
+
+        /*
+        | EA-1 (S-01, S-02). Who an event may be sent to, and from whom.
+        |
+        | recipients  "members": an event that is NOT in the catalogue (free-form data, the company's own template)
+        |             goes only to a member of the company: a Dot.Notify member with that address, or a person InfoDot
+        |             confirms is in the company (recipient.user_uuid). Catalogued events keep any recipient, because
+        |             their data and links are filtered to the sending platform (auction bidders, HR candidates and
+        |             riders are outside the company by design). "any" turns the member check off (owner's switch).
+        | platform_check  refuse an event for a company that InfoDot says does not hold the sending platform.
+        */
+        'recipients' => env('NOTIFY_INGEST_RECIPIENTS', 'members'),
+        'platform_check' => (bool) env('NOTIFY_INGEST_PLATFORM_CHECK', true),
+    ],
+
+    'webhooks' => [
+        // EA-1 (S-05): inbound webhooks sign "{timestamp}.{raw body}"; the timestamp must be this fresh.
+        'tolerance' => 300,
     ],
 
     /*

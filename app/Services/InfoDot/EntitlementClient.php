@@ -34,7 +34,7 @@ class EntitlementClient
     }
 
     /**
-     * @return array{entitled: bool, status: string, available: bool, message: ?string, features: array<string, array{state: string, message: ?string}>}|null null when InfoDot gave no clear answer and none is remembered
+     * @return array{entitled: bool, status: string, available: bool, message: ?string, features: array<string, array{state: string, message: ?string}>, holds?: array<string, bool>}|null null when InfoDot gave no clear answer and none is remembered
      */
     public function forCompany(string $uuid): ?array
     {
@@ -66,6 +66,78 @@ class EntitlementClient
         }
 
         return $answer;
+    }
+
+    /**
+     * EA-1 (S-01): does the company hold the named platform? true or false when InfoDot said so (through the cached
+     * answer above), null when it did not say (InfoDot unreachable, an older InfoDot, a platform it does not list).
+     */
+    public function holdsPlatform(string $uuid, string $platform): ?bool
+    {
+        if (! $this->enabled()) {
+            return null;
+        }
+
+        $answer = $this->forCompany($uuid);
+        $holds = is_array($answer) && is_array($answer['holds'] ?? null) ? $answer['holds'] : [];
+
+        return array_key_exists($platform, $holds) ? (bool) $holds[$platform] : null;
+    }
+
+    /**
+     * EA-1 (S-02): is this InfoDot person a member of the company? InfoDot's read endpoint answers `member: {role}` or
+     * `member: null` for `?member={person uuid}`. true or false is a clear answer (kept ten minutes); null means InfoDot
+     * gave none, and the caller decides (the ingest API answers 503 so the sending platform tries again later).
+     */
+    public function isMember(string $companyUuid, string $personUuid): ?bool
+    {
+        $key = 'infodot:member:'.$this->platform().':'.$companyUuid.':'.$personUuid;
+
+        try {
+            $cached = Cache::get($key);
+            if (is_bool($cached)) {
+                return $cached;
+            }
+        } catch (Throwable) {
+            // No cache: ask.
+        }
+
+        $bearer = config('ecosystem.infodot.secret');
+        $url = $this->url($companyUuid);
+
+        if (! is_string($bearer) || $bearer === '' || $url === null) {
+            return null;
+        }
+
+        try {
+            $response = Http::withToken($bearer)
+                ->acceptJson()
+                ->withHeaders(['X-Dot-Platform' => $this->platform()])
+                ->timeout((int) config('ecosystem.infodot.entitlement_timeout', 3))
+                ->get($url, ['platform' => $this->platform(), 'member' => $personUuid]);
+
+            $body = $response->successful() ? $response->json() : null;
+        } catch (Throwable $e) {
+            Log::warning('InfoDot member check gave no answer.', ['company' => $companyUuid, 'reason' => class_basename($e)]);
+
+            return null;
+        }
+
+        if (! is_array($body) || ($body['company']['uuid'] ?? null) !== $companyUuid || ! array_key_exists('member', $body)) {
+            Log::warning('InfoDot member check gave no answer.', ['company' => $companyUuid, 'reason' => 'unreadable answer']);
+
+            return null;
+        }
+
+        $member = is_array($body['member']) && is_string($body['member']['role'] ?? null);
+
+        try {
+            Cache::put($key, $member, 600);
+        } catch (Throwable) {
+            // Not remembered: the next event asks again.
+        }
+
+        return $member;
     }
 
     private function platform(): string
@@ -126,6 +198,15 @@ class EntitlementClient
             return $this->unknown($uuid, 'unreadable answer');
         }
 
+        // EA-1 (S-01): what the company holds of every platform, so the ingest API can refuse a platform's event for
+        // a company that does not hold that platform. Same answer, same cache: no extra call to InfoDot.
+        $holds = [];
+        foreach ($rows as $row) {
+            if (is_array($row) && is_string($row['key'] ?? null) && is_bool($row['entitled'] ?? null)) {
+                $holds[$row['key']] = $row['entitled'];
+            }
+        }
+
         foreach ($rows as $row) {
             if (is_array($row) && ($row['key'] ?? null) === $this->platform()) {
                 if (! is_bool($row['entitled'] ?? null)) {
@@ -139,6 +220,7 @@ class EntitlementClient
                     'available' => ($row['available'] ?? true) !== false,
                     'message' => is_string($row['message'] ?? null) && $row['message'] !== '' ? mb_substr($row['message'], 0, 400) : null,
                     'features' => self::features($row['features'] ?? null),
+                    'holds' => $holds,
                 ];
             }
         }
