@@ -141,6 +141,8 @@ class TemplateEditor extends Component
         $this->channelType = in_array($template->channel_type, ['email', 'webhook', 'slack', 'in_app'], true) ? $template->channel_type : 'email';
         $this->showForm = true;
         $this->resetValidation();
+        // EA-5 (U-05): take the person to the form they just opened.
+        $this->js("requestAnimationFrame(() => { const f = document.getElementById('template-name'); if (f) { f.scrollIntoView({block: 'center'}); f.focus(); } })");
     }
 
     public function cancelForm(): void

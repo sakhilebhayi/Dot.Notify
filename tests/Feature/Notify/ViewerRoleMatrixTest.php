@@ -324,25 +324,25 @@ class ViewerRoleMatrixTest extends TestCase
         Livewire::actingAs($viewer)->test(ChannelManager::class)
             ->assertSee('Ops Mailer')
             ->assertDontSee('+ Add Channel')
-            ->assertDontSee('Toggle')
+            ->assertDontSeeHtml('role="switch"')
             ->assertDontSee('Remove');
         Livewire::actingAs($viewer)->test(RuleManager::class)
             ->assertSee('order.shipped')
             ->assertDontSee('+ Add Rule')
             ->assertDontSeeHtml('>Edit</button>')
-            ->assertDontSee('Toggle')
+            ->assertDontSeeHtml('role="switch"')
             ->assertDontSee('Remove');
         Livewire::actingAs($viewer)->test(TemplateEditor::class)
             ->assertSee('Welcome Template')
             ->assertDontSee('+ New template')
             ->assertDontSee('Write one')
             ->assertDontSeeHtml('>Edit</button>')
-            ->assertDontSee('Toggle');
+            ->assertDontSeeHtml('role="switch"');
 
         $admin = $this->users['admin'];
-        Livewire::actingAs($admin)->test(ChannelManager::class)->assertSee('+ Add Channel')->assertSee('Toggle')->assertSee('Remove');
-        Livewire::actingAs($admin)->test(RuleManager::class)->assertSee('+ Add Rule')->assertSeeHtml('>Edit</button>')->assertSee('Toggle');
-        Livewire::actingAs($admin)->test(TemplateEditor::class)->assertSee('+ New template')->assertSeeHtml('>Edit</button>')->assertSee('Toggle');
+        Livewire::actingAs($admin)->test(ChannelManager::class)->assertSee('+ Add Channel')->assertSeeHtml('role="switch"')->assertSee('Remove');
+        Livewire::actingAs($admin)->test(RuleManager::class)->assertSee('+ Add Rule')->assertSeeHtml('>Edit</button>')->assertSeeHtml('role="switch"');
+        Livewire::actingAs($admin)->test(TemplateEditor::class)->assertSee('+ New template')->assertSeeHtml('>Edit</button>')->assertSeeHtml('role="switch"');
     }
 
     public function test_an_editor_sees_no_dead_write_controls_either(): void

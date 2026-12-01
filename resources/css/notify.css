@@ -603,3 +603,8 @@ p.nf-gate-body { margin:0.875rem 0 0; font-size:1.0625rem; line-height:1.55; col
 .nf-inline-form { margin:0.25rem 0 1rem; padding-left:2.25rem; }
 @media (max-width: 640px) { .nf-inline-form { padding-left:0; } }
 .nf-form-end { display:flex; align-items:flex-end; }
+.bell-heading { margin:0; font:inherit; font-weight:700; }
+/* EA-5: the chosen team role is marked, not the others dimmed (dimming failed contrast) */
+.relative.inline-flex[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--pen); }
+/* EA-5: Jetstream role pickers are plain <button>s; without this they take the browser button grey in dark mode (contrast) */
+.cursor-pointer > button.relative.inline-flex { background:transparent; color:inherit; }

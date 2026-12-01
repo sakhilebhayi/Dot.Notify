@@ -22,6 +22,7 @@
             <img class="nf-gate-logo nf-logo-dark" src="{{ asset('images/logo-light.png') }}" alt="Dot.Notify" width="1181" height="886">
         </header>
 
+        @php($what = $label === 'these' ? 'these emails' : '“'.$label.'” emails')
         <section class="nf-slip nf-gate-slip" aria-labelledby="unsub-title">
             @if ($done)
                 <h1 class="nf-gate-title" id="unsub-title" tabindex="-1" autofocus>You're unsubscribed</h1>
@@ -29,15 +30,15 @@
                     @if ($done === 'company')
                         You will get no more emails from {{ $company }} through Dot.Notify.
                     @else
-                        You will get no more “{{ $label }}” emails from {{ $company }}.
+                        You will get no more of {{ $what }} from {{ $company }}.
                     @endif
                     Security notices about your account still reach you.
                 </p>
             @else
                 <h1 class="nf-gate-title" id="unsub-title">Stop these emails?</h1>
-                <p class="nf-gate-body">You get “{{ $label }}” emails from {{ $company }} through Dot.Notify. Choose what to stop. Security notices about your account always reach you.</p>
+                <p class="nf-gate-body">You get {{ $what }} from {{ $company }} through Dot.Notify. Choose what to stop. Security notices about your account always reach you.</p>
                 <form method="POST" action="{{ $action }}" class="nf-gate-actions">
-                    <button type="submit" class="nf-primary" data-primary-action>Stop “{{ $label }}” emails</button>
+                    <button type="submit" class="nf-primary" data-primary-action>Stop {{ $what }}</button>
                     <button type="submit" name="scope" value="company" class="nf-linkbtn">Stop every email from {{ $company }}</button>
                 </form>
             @endif

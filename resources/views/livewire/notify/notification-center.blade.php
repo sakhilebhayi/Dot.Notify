@@ -23,7 +23,8 @@
             <div class="toolbar-search">
                 <x-dot.filter-search name="search" wire:model.live.debounce.400ms="search" placeholder="Search recipient or subject…" label="Search recipient or subject" />
             </div>
-            <select wire:model.live="filterStatus" class="dot-input toolbar-select" aria-label="Filter by status">
+            <label class="sr-only" for="log-status-filter">Show</label>
+            <select id="log-status-filter" wire:model.live="filterStatus" class="dot-input toolbar-select" title="Filter by status">
                 <option value="">All statuses</option>
                 <option value="queued">Queued</option>
                 <option value="sending">Sending</option>

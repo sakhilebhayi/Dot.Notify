@@ -236,7 +236,7 @@
                         </p>
                     </div>
 
-                    <div class="reveal overflow-x-auto" data-reveal>
+                    <div class="reveal overflow-x-auto" data-reveal tabindex="0" role="region" aria-label="Delivery statuses, scrolls sideways">
                         <div class="flex items-stretch gap-0 min-w-[560px] font-mono text-xs uppercase tracking-[0.1em]">
                             @php
                                 $steps = [

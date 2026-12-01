@@ -1,8 +1,8 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
+        <h1 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
             {{ __('Profile') }}
-        </h2>
+        </h1>
     </x-slot>
 
     {{-- EA-4 (F-03): with central sign-in, the password belongs to InfoDot. The password, two-factor, other-sessions and
@@ -27,9 +27,9 @@
                                 {{ __('Your password, two-step sign-in and signed-in devices are managed in InfoDot. Changing them there applies here too.') }}
                             </p>
                             <div class="mt-5">
-                                <a href="{{ rtrim((string) config('ecosystem.platforms.infodot.url', 'https://infodot.co.za'), '/') }}/user/profile" class="inline-flex items-center min-h-[44px] px-4 py-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-500 rounded-md font-semibold text-xs text-gray-700 dark:text-gray-300 uppercase tracking-widest shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800">
-                                    {{ __('Open my InfoDot account') }}
-                                </a>
+                                <form method="GET" action="{{ rtrim((string) config('ecosystem.platforms.infodot.url', 'https://infodot.co.za'), '/') }}/user/profile">
+                                    <x-secondary-button type="submit">{{ __('Open my InfoDot account') }}</x-secondary-button>
+                                </form>
                             </div>
                         </x-slot>
                     </x-action-section>
@@ -72,9 +72,9 @@
                             {{ __('Your profile, your companies and roles, your notification preferences, your in-app notifications, and the messages sent to your address in the companies you belong to (kept 90 days).') }}
                         </p>
                         <div class="mt-5">
-                            <a href="{{ route('profile.data-export') }}" class="inline-flex items-center min-h-[44px] px-4 py-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-500 rounded-md font-semibold text-xs text-gray-700 dark:text-gray-300 uppercase tracking-widest shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800" download>
-                                {{ __('Download my data') }}
-                            </a>
+                            <form method="GET" action="{{ route('profile.data-export') }}">
+                                <x-secondary-button type="submit">{{ __('Download my data') }}</x-secondary-button>
+                            </form>
                         </div>
                     </x-slot>
                 </x-action-section>

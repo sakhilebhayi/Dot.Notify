@@ -89,7 +89,7 @@
                 </div>
                 @else
                 <div class="dot-row-actions">
-                    <x-status :kind="$channel->is_active ? 'on' : 'off'" :label="$channel->is_active ? 'Active' : 'Inactive'" />
+                    <x-nf.switch :on="$channel->is_active" :label="$channel->name.' is switched on'" :action="'toggleChannel('.$channel->id.')'" :can="auth()->user()->can('update', $channel)" />
                     @can('update', $channel)
                     @unless(in_array($channel->type, ['sms', 'push'], true))
                     <button type="button" wire:click="sendTest({{ $channel->id }})" class="dot-btn dot-btn-ghost dot-btn-small" wire:loading.attr="disabled" wire:target="sendTest({{ $channel->id }})" aria-label="Send a test through {{ $channel->name }}">Send test</button>
@@ -97,7 +97,6 @@
                     @if(in_array($channel->type, ['webhook', 'slack'], true))
                     <button type="button" wire:click="editChannel({{ $channel->id }})" class="dot-btn dot-btn-ghost dot-btn-small" aria-label="Change the address of {{ $channel->name }}">Change address</button>
                     @endif
-                    <button type="button" wire:click="toggleChannel({{ $channel->id }})" class="dot-btn dot-btn-ghost dot-btn-small" aria-label="Toggle {{ $channel->name }}">Toggle</button>
                     @endcan
                     @can('delete', $channel)
                     <button type="button" wire:click="confirmDelete({{ $channel->id }})" class="row-action" aria-label="Remove {{ $channel->name }}">Remove</button>
