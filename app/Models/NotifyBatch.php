@@ -33,6 +33,9 @@ class NotifyBatch extends Model
         'completed_at' => 'datetime',
     ];
 
+    /**
+     * @return BelongsTo<Team, $this>
+     */
     public function team(): BelongsTo
     {
         return $this->belongsTo(Team::class);
@@ -43,6 +46,8 @@ class NotifyBatch extends Model
      * first migration, but nothing ever declared the relationship —
      * needed by PublishDkpIncidentPack to reach the batch's channel_type
      * for a failed batch's incident_report body.
+     *
+     * @return BelongsTo<NotifyTemplate, $this>
      */
     public function template(): BelongsTo
     {

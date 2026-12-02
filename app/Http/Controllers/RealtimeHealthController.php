@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Redis;
 
 /**
@@ -24,8 +25,12 @@ use Illuminate\Support\Facades\Redis;
  */
 class RealtimeHealthController extends Controller
 {
-    public function check(): JsonResponse
+    public function check(Request $request): JsonResponse
     {
+        // EA-7 (O-04): where live updates are not switched on (shared cPanel cannot run Reverb) there is nothing to
+        // report, and answering 503 forever only trains people to ignore the monitor.
+        abort_unless(config('broadcasting.default') === 'reverb', 404);
+
         $checks = [
             'broadcasting_config' => $this->checkBroadcastingConfig(),
             'queue_connection' => $this->checkQueueConnection(),
@@ -34,10 +39,21 @@ class RealtimeHealthController extends Controller
 
         $healthy = collect($checks)->every(fn (array $check) => $check['status'] === 'ok');
 
-        return response()->json([
-            'status' => $healthy ? 'ok' : 'degraded',
-            'checks' => $checks,
-        ], $healthy ? 200 : 503);
+        $payload = ['status' => $healthy ? 'ok' : 'degraded'];
+
+        // The detail names hosts, ports and which credentials are missing: only a caller holding the token reads it.
+        if ($this->mayReadDetail($request)) {
+            $payload['checks'] = $checks;
+        }
+
+        return response()->json($payload, $healthy ? 200 : 503);
+    }
+
+    private function mayReadDetail(Request $request): bool
+    {
+        $token = (string) config('notify.health_token', '');
+
+        return $token !== '' && hash_equals($token, (string) $request->header('X-Health-Token', ''));
     }
 
     private function checkBroadcastingConfig(): array

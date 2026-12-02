@@ -16,6 +16,7 @@ class RealtimeHealthCheckTest extends TestCase
     private function configureHealthyBroadcasting(): void
     {
         config([
+            'notify.health_token' => 'monitor-token',
             'broadcasting.default' => 'reverb',
             'broadcasting.connections.reverb.key' => 'test-key',
             'broadcasting.connections.reverb.secret' => 'test-secret',
@@ -34,7 +35,7 @@ class RealtimeHealthCheckTest extends TestCase
         [, $port] = explode(':', stream_socket_get_name($server, false));
         config(['reverb.servers.reverb.host' => '127.0.0.1', 'reverb.servers.reverb.port' => $port]);
 
-        $response = $this->getJson('/up/realtime');
+        $response = $this->getJson('/up/realtime', ['X-Health-Token' => 'monitor-token']);
 
         fclose($server);
 
@@ -45,19 +46,29 @@ class RealtimeHealthCheckTest extends TestCase
             ->assertJsonPath('checks.reverb_process.status', 'ok');
     }
 
-    public function test_reports_degraded_when_broadcast_driver_is_not_reverb(): void
+    public function test_is_not_found_where_live_updates_are_not_switched_on(): void
     {
-        config(['broadcasting.default' => 'log', 'queue.default' => 'database']);
+        config(['broadcasting.default' => 'log', 'notify.health_token' => 'monitor-token']);
+
+        $this->getJson('/up/realtime', ['X-Health-Token' => 'monitor-token'])->assertNotFound();
+    }
+
+    public function test_shows_the_status_only_without_the_token(): void
+    {
+        $this->configureHealthyBroadcasting();
+        config(['reverb.servers.reverb.host' => '127.0.0.1', 'reverb.servers.reverb.port' => 1]);
 
         $this->getJson('/up/realtime')
             ->assertStatus(503)
-            ->assertJsonPath('status', 'degraded')
-            ->assertJsonPath('checks.broadcasting_config.status', 'fail');
+            ->assertExactJson(['status' => 'degraded']);
+
+        $this->getJson('/up/realtime', ['X-Health-Token' => 'wrong'])->assertExactJson(['status' => 'degraded']);
     }
 
     public function test_reports_degraded_when_reverb_credentials_are_missing(): void
     {
         config([
+            'notify.health_token' => 'monitor-token',
             'broadcasting.default' => 'reverb',
             'broadcasting.connections.reverb.key' => null,
             'broadcasting.connections.reverb.secret' => null,
@@ -65,7 +76,7 @@ class RealtimeHealthCheckTest extends TestCase
             'queue.default' => 'database',
         ]);
 
-        $this->getJson('/up/realtime')
+        $this->getJson('/up/realtime', ['X-Health-Token' => 'monitor-token'])
             ->assertStatus(503)
             ->assertJsonPath('checks.broadcasting_config.status', 'fail');
     }
@@ -80,7 +91,7 @@ class RealtimeHealthCheckTest extends TestCase
             'reverb.servers.reverb.port' => 1,
         ]);
 
-        $this->getJson('/up/realtime')
+        $this->getJson('/up/realtime', ['X-Health-Token' => 'monitor-token'])
             ->assertStatus(503)
             ->assertJsonPath('status', 'degraded')
             ->assertJsonPath('checks.reverb_process.status', 'fail');
@@ -95,7 +106,7 @@ class RealtimeHealthCheckTest extends TestCase
             'database.redis.default.port' => 1,
         ]);
 
-        $this->getJson('/up/realtime')
+        $this->getJson('/up/realtime', ['X-Health-Token' => 'monitor-token'])
             ->assertStatus(503)
             ->assertJsonPath('checks.queue_connection.status', 'fail');
     }

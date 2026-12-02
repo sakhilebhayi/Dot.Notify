@@ -25,7 +25,7 @@ class DataExportController extends Controller
             'profile' => ['name' => $user->name, 'email' => $user->email, 'created_at' => $user->created_at?->toIso8601String()],
             'companies' => $user->allTeams()->map(fn ($team) => [
                 'name' => $team->name,
-                'role' => $user->ownsTeam($team) ? 'owner' : ($user->teamRole($team)?->key ?? null),
+                'role' => $user->ownsTeam($team) ? 'owner' : data_get($user->teamRole($team), 'key'),
             ])->values(),
             'preferences' => NotifyPreference::where('user_id', $user->id)->get(['notification_type', 'channel_type', 'event', 'enabled']),
             'in_app_notifications' => DB::table('notifications')

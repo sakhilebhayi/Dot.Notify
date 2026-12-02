@@ -7,7 +7,7 @@ use App\Models\NotifyRule;
 use App\Models\Team;
 use App\Services\Notify\EventEnabler;
 use App\Services\Notify\NotifyEventCatalogue;
-use Illuminate\Support\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
@@ -26,7 +26,7 @@ class ConnectedApps extends Component
 
     private function team(): Team
     {
-        return Auth::user()?->currentTeam ?? abort(403, 'No active team selected.');
+        return Auth::user()->currentTeam ?? abort(403, 'No active team selected.');
     }
 
     /**
@@ -62,7 +62,7 @@ class ConnectedApps extends Component
     /**
      * The newest event this company received per platform + event name.
      *
-     * @return array<string, array{at: Carbon, status: string}>
+     * @return array<string, array{at: CarbonInterface|null, status: string}>
      */
     private function lastReceived(): array
     {

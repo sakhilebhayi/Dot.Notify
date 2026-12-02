@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\EcosystemAuthController;
 use App\Http\Controllers\DataExportController;
 use App\Http\Controllers\RealtimeHealthController;
+use App\Http\Controllers\SchedulerHealthController;
 use App\Http\Controllers\UnsubscribeController;
 use App\Http\Controllers\WebhookInboundController;
 use App\Http\Middleware\EnsureCompanyEntitled;
@@ -61,6 +62,10 @@ Route::match(['get', 'post'], '/unsubscribe', UnsubscribeController::class)
 // own /up, for uptime monitors/load balancers.
 Route::get('/up/realtime', [RealtimeHealthController::class, 'check'])
     ->name('health.realtime');
+
+// EA-7 (O-05): is cron running? A warning, not an outage (the cron order can be paused on purpose).
+Route::get('/up/scheduler', SchedulerHealthController::class)
+    ->name('health.scheduler');
 
 // EA-3 (D-04): a person's own data, outside the company entitlement check (it is theirs, whichever company).
 Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'throttle:6,1'])

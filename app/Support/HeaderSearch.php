@@ -89,7 +89,7 @@ class HeaderSearch
             ->orderBy('trigger_event');
         $groups[] = self::group('rules', 'Rules', $rules, $limit, fn (NotifyRule $r) => [
             'title' => (string) $r->trigger_event,
-            'meta' => trim(($r->template?->name ?? 'No template').' through '.($r->channel?->name ?? 'no channel')),
+            'meta' => trim((data_get($r, 'template.name') ?? 'No template').' through '.(data_get($r, 'channel.name') ?? 'no channel')),
             'code' => null,
             'tag' => $r->is_active ? 'On' : 'Off',
             'href' => route('dashboard').'#rules',

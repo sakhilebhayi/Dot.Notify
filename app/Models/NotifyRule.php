@@ -29,21 +29,33 @@ class NotifyRule extends Model
         'is_active' => 'boolean',
     ];
 
+    /**
+     * @return BelongsTo<Team, $this>
+     */
     public function team(): BelongsTo
     {
         return $this->belongsTo(Team::class);
     }
 
+    /**
+     * @return BelongsTo<NotifyTemplate, $this>
+     */
     public function template(): BelongsTo
     {
         return $this->belongsTo(NotifyTemplate::class, 'template_id');
     }
 
+    /**
+     * @return BelongsTo<NotifyChannel, $this>
+     */
     public function channel(): BelongsTo
     {
         return $this->belongsTo(NotifyChannel::class, 'channel_id');
     }
 
+    /**
+     * @return HasMany<NotifyLog, $this>
+     */
     public function logs(): HasMany
     {
         return $this->hasMany(NotifyLog::class, 'rule_id');

@@ -38,6 +38,9 @@ class NotifyChannel extends Model
         'last_tested_at' => 'datetime',
     ];
 
+    /**
+     * @return BelongsTo<Team, $this>
+     */
     public function team(): BelongsTo
     {
         return $this->belongsTo(Team::class);

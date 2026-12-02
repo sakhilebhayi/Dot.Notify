@@ -12,6 +12,9 @@ $platformKeys = array_keys((require __DIR__.'/ecosystem.php')['platforms']);
 
 return [
 
+    // EA-7 (O-04): the shared secret that lets /up/realtime show its detail. Blank = the status only.
+    'health_token' => env('NOTIFY_HEALTH_TOKEN', ''),
+
     'ingest' => [
         /*
         | POST /api/ingest/events is server to server. The CALLER signs

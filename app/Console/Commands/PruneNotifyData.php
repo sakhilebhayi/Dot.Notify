@@ -6,7 +6,6 @@ use App\Models\NotifyInboundEvent;
 use App\Models\NotifyLog;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -57,7 +56,7 @@ class PruneNotifyData extends Command
         return self::SUCCESS;
     }
 
-    /** @param  Builder<Model>|\Illuminate\Database\Query\Builder  $query */
+    /** @param  Builder<*>|\Illuminate\Database\Query\Builder  $query */
     private function prune($query, bool $dry): int
     {
         if ($dry) {

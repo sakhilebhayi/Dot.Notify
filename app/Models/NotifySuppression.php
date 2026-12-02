@@ -19,7 +19,7 @@ class NotifySuppression extends Model
     /** The reason this address may not be emailed for this company and event, or null. A hard bounce applies everywhere. */
     public static function reasonFor(string $email, int $teamId, ?string $event): ?string
     {
-        $events = array_values(array_filter(['', (string) $event, self::family((string) $event)], fn ($e) => $e !== null));
+        $events = ['', (string) $event, self::family((string) $event)];
 
         return static::query()
             ->where('email_hash', self::hash($email))

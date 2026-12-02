@@ -10,11 +10,49 @@ on:
     branches: [main]
   pull_request:
 
+# EA-7 (O-08): the group names the event too, so a push to main can no longer cancel the run a deploy is waiting on
+# through workflow_call, and a newer push to a pull request still replaces that pull request's older run.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # EA-7 (O-01): code style, static analysis and known-vulnerable packages gate every change. PHPStan has no baseline:
+  # a new error fails the run.
+  quality:
+    name: style, static analysis, dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          tools: composer:v2
+          coverage: none
+          extensions: sqlite3, pdo_sqlite, mbstring, intl, bcmath, curl
+
+      - name: Prepare environment
+        run: cp .env.example .env
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Generate application key
+        run: php artisan key:generate
+
+      - name: Pint (style)
+        run: ./vendor/bin/pint --test
+
+      - name: PHPStan (level 5, no baseline)
+        run: ./vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+
+      - name: Known vulnerabilities in the locked packages
+        run: composer audit --locked
+
   tests:
     runs-on: ubuntu-latest
     timeout-minutes: 15

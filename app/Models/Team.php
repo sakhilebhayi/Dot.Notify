@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Database\Factories\TeamFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Laravel\Jetstream\Events\TeamCreated;
 use Laravel\Jetstream\Events\TeamDeleted;
@@ -18,7 +19,7 @@ class Team extends JetstreamTeam
     /**
      * The attributes that are mass assignable.
      *
-     * @var array<int, string>
+     * @var list<string>
      */
     protected $fillable = [
         'name',
@@ -48,31 +49,67 @@ class Team extends JetstreamTeam
         ];
     }
 
+    /**
+     * Typed copies of the Jetstream relations (same keys and models), so static analysis knows what they return.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
+    /**
+     * @return HasMany<TeamInvitation, $this>
+     */
+    public function teamInvitations(): HasMany
+    {
+        return $this->hasMany(TeamInvitation::class);
+    }
+
+    /**
+     * @return HasMany<NotifyChannel, $this>
+     */
     public function notifyChannels(): HasMany
     {
         return $this->hasMany(NotifyChannel::class);
     }
 
+    /**
+     * @return HasMany<NotifyTemplate, $this>
+     */
     public function notifyTemplates(): HasMany
     {
         return $this->hasMany(NotifyTemplate::class);
     }
 
+    /**
+     * @return HasMany<NotifyLog, $this>
+     */
     public function notifyLogs(): HasMany
     {
         return $this->hasMany(NotifyLog::class);
     }
 
+    /**
+     * @return HasMany<NotifyRule, $this>
+     */
     public function notifyRules(): HasMany
     {
         return $this->hasMany(NotifyRule::class);
     }
 
+    /**
+     * @return HasMany<NotifyWebhook, $this>
+     */
     public function notifyWebhooks(): HasMany
     {
         return $this->hasMany(NotifyWebhook::class);
     }
 
+    /**
+     * @return HasMany<NotifyInboundEvent, $this>
+     */
     public function notifyInboundEvents(): HasMany
     {
         return $this->hasMany(NotifyInboundEvent::class);
