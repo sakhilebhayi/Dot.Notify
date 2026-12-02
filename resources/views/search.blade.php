@@ -29,7 +29,7 @@
         <section class="nf-section" aria-labelledby="hits-{{ $group['key'] }}">
             <div class="head">
                 <h2 class="nf-h2" id="hits-{{ $group['key'] }}">{{ $group['label'] }}</h2>
-                @if($group['more'] > 0)<span class="nf-more">Showing {{ count($group['items']) }} of {{ count($group['items']) + $group['more'] }}</span>@endif
+                @if($group['more'] > 0)<span class="nf-more">Showing {{ count($group['items']) }} of {{ number_format(count($group['items']) + $group['more']) }}{{ ($group['capped'] ?? false) ? '+' : '' }}</span>@endif
             </div>
             <ul class="nf-list">
                 @foreach($group['items'] as $item)

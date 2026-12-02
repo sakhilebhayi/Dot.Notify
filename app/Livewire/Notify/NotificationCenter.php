@@ -34,8 +34,10 @@ class NotificationCenter extends Component
             ->with(['channel', 'rule'])
             ->when($this->filterStatus, fn ($q) => $q->where('status', $this->filterStatus))
             ->when($this->search, fn ($q) => $q->where(function ($q) {
-                $q->where('recipient', 'like', "%{$this->search}%")
-                    ->orWhere('subject', 'like', "%{$this->search}%");
+                // EA-6 (P-04): % and _ typed by a person are literal characters, not wildcards.
+                $term = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $this->search).'%';
+                $q->whereRaw("recipient like ? escape '!'", [$term])
+                    ->orWhereRaw("subject like ? escape '!'", [$term]);
             }))
             ->orderByDesc('created_at')
             ->orderByDesc('id')

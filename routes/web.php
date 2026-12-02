@@ -101,8 +101,9 @@ Route::middleware([
         // Only statuses something really produces: sent (the channel accepted
         // it), failed, suppressed (opt-out) and retrying. Nothing reports
         // delivery, opens, clicks or bounces back, so none are shown.
-        $sentToday = NotifyLog::whereDate('sent_at', today())->where('status', 'sent')->count();
-        $failedToday = NotifyLog::whereDate('created_at', today())->where('status', 'failed')->count();
+        // EA-6 (P-02): a range, not whereDate(), so the (team_id, status, sent_at) and (team_id, created_at) indexes apply.
+        $sentToday = NotifyLog::where('status', 'sent')->whereBetween('sent_at', [today(), today()->endOfDay()])->count();
+        $failedToday = NotifyLog::where('status', 'failed')->whereBetween('created_at', [today(), today()->endOfDay()])->count();
 
         // The one next step, from what this company has really set up. A read-only
         // member (editor, viewer) is never offered a step they would be refused.
