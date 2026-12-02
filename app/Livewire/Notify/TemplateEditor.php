@@ -7,6 +7,7 @@ use App\Models\Team;
 use App\Services\AiNotifyService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 
@@ -70,8 +71,19 @@ class TemplateEditor extends Component
 
         $this->validate([
             'purpose' => 'required|string|max:200',
-            'channelType' => 'required|string',
+            'channelType' => 'required|string|in:email,in_app,slack,webhook',
         ]);
+
+        // EA-8 (S-02): each draft costs an AI call, so one person gets ten an hour.
+        $limit = 'notify-ai-draft:'.Auth::id();
+
+        if (RateLimiter::tooManyAttempts($limit, 10)) {
+            $this->aiError = 'You have asked for a lot of drafts. Try again in a little while, or write the template yourself.';
+
+            return;
+        }
+
+        RateLimiter::hit($limit, 3600);
 
         $this->aiError = '';
         $result = app(AiNotifyService::class)->generateTemplate($this->purpose, $this->channelType, $team->name);

@@ -158,6 +158,13 @@ class EventIngestor
             return null;
         }
 
+        // EA-8 (F-02): the rule's own conditions on the event's values. Not met = nothing is sent, and the event says why.
+        if (! RuleConditions::pass($rule->conditions, (array) ($data['data'] ?? []))) {
+            $this->finish($event, 'ignored', "The rule's conditions for \"{$data['event']}\" were not met; nothing was sent.");
+
+            return null;
+        }
+
         if ($rule->isOverRateCeiling()) {
             $this->finish($event, 'ignored', "Rate ceiling ({$rule->rate_ceiling_per_hour}/hour) exceeded for trigger_event \"{$data['event']}\".");
 

@@ -8,7 +8,7 @@
 
 <br />
 
-![Laravel](https://img.shields.io/badge/Laravel-13-FF2D20?style=flat-square&logo=laravel&logoColor=white) ![PHP](https://img.shields.io/badge/PHP-8.4-777BB4?style=flat-square&logo=php&logoColor=white) ![Livewire](https://img.shields.io/badge/Livewire-3-FB70A9?style=flat-square) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791?style=flat-square&logo=postgresql&logoColor=white)
+![Laravel](https://img.shields.io/badge/Laravel-13-FF2D20?style=flat-square&logo=laravel&logoColor=white) ![PHP](https://img.shields.io/badge/PHP-8.4-777BB4?style=flat-square&logo=php&logoColor=white) ![Livewire](https://img.shields.io/badge/Livewire-3-FB70A9?style=flat-square) ![SQLite](https://img.shields.io/badge/SQLite-WAL-003B57?style=flat-square&logo=sqlite&logoColor=white)
 
 <br /><br />
 
@@ -24,18 +24,18 @@ Dot.Notify is the notification management platform in the InfoDot ecosystem. Tea
 
 ## Core Features
 
-- Multi-channel delivery — email, SMS, push, webhook, Slack, and in-app
+- Multi-channel delivery — email, webhook, Slack and in-app. SMS and push are recognised channel types with no provider behind them: a message sent to one fails with that reason
 - Template builder with {{ variable }} interpolation
 - AI template generation — describe the notification, get copy in seconds (falls back to a deterministic stub if no API key is configured)
-- Rule engine model (`NotifyRule`) mapping trigger events to a channel + template — no management UI yet, see Roadmap
+- Rules (`NotifyRule`, managed on the dashboard) map a trigger event to a channel and a template, with an optional rate ceiling and optional conditions on the event's own values (`{"amount_gt": 100}`, `{"status": "overdue"}`)
 - Delivery log — audit trail with status per recipient (queued, sending, retrying, sent, failed, suppressed), searchable by recipient/subject and filterable by status. Notify records that a channel accepted a message; it does not receive opens, clicks, bounces or inbox-delivery confirmations, and does not show them
 - Service ingest API — `POST /api/ingest/events`, signed per calling platform, idempotent, rate limited; routes through the company's existing rules, templates and channels
 - Event catalogue — the 17 events the Dot apps send, each with a default email and the only data keys it may carry; a company switches them on from the Connected apps page (see below)
 - Queued delivery — retries with exponential backoff, row claim so a crash cannot double-send, opt-outs enforced
 - Secrets encrypted at rest (channel config, webhook signing secrets); outbound webhook/Slack calls block private networks
 - User preference opt-outs per notification type, and per catalogued event, on a channel are enforced at send time (security notices are always sent); there is no UI to edit them yet
-- Bulk batch sends with delivery rate tracking
-- Auto-generated webhook endpoint tokens (`NotifyWebhook`) — the receiving HTTP endpoint itself is not implemented yet, see Roadmap
+- Batches (`NotifyBatch`) exist in the schema and the dashboard, but nothing in the app creates or sends one yet; see Roadmap
+- Inbound webhooks (`NotifyWebhook`): `POST /webhooks/{token}`, signed with `X-Dot-Signature` (HMAC, five-minute window, each signature accepted once), mapped to a rule through the webhook's event map. There is no screen to create or rotate them yet
 - In-app self-notifications for this platform's own operators (channel degraded, batch failed)
 - Ecosystem SSO from InfoDot hub
 
@@ -47,15 +47,16 @@ Dot.Notify is the notification management platform in the InfoDot ecosystem. Tea
 - **NotifyLog** — delivery audit record per recipient (status, attempts, last_error, next_retry_at)
 - **NotifyPreference** — per-user opt-in/out by notification type + channel, or by one catalogued event (`event`)
 - **NotifyBatch** — bulk send with progress/delivery-rate tracking
-- **NotifyWebhook** — inbound webhook endpoint registration (token generation only; no receiving route yet)
+- **NotifyWebhook** — inbound webhook endpoint registration (token, signing secret, event map)
+- **NotifySchedule** — a recurring send to a fixed list of recipients, run by `notify:dispatch-schedules` in the schedule's own time zone
 
-> A `notify_schedules` table exists in the schema for recurring/cron-based sends, but there is no `NotifySchedule` model or UI built on it yet.
+> Schedules run, but there is no screen to create or edit one yet.
 
 ## Roadmap / Known Gaps
 
-- Inbound webhook receiving endpoint (route + signature verification) — not implemented; `NotifyWebhook` currently only issues tokens
-- `NotifyRule` management UI (the model and relationships exist, no Livewire component yet)
-- `NotifySchedule` model + recurring-send execution (table exists, unused)
+- Screens to create schedules and inbound webhooks, and a batch sender (the models and the run paths exist)
+- A way to retry a failed message from the log
+- Bounce and complaint handling after the mail server has accepted a message
 - Knowledge Pack publishing to Dot.Brain (`observation`/`insight`/`outcome`/`incident`) — see `wiki.md` for the target shape
 
 ## Event catalogue and enabling events

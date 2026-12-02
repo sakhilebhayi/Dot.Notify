@@ -17,6 +17,7 @@ use App\Services\Notify\TransientDeliveryFailure;
 use App\Services\Notify\UnsafeUrl;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Throwable;
@@ -65,6 +66,11 @@ class NotifyDispatcher
                 throw new PermanentDeliveryFailure('No channel configured for this notification.');
             }
 
+            // EA-8 (F-06): a channel switched off after the message was queued does not send it.
+            if (! $channel->is_active) {
+                throw new PermanentDeliveryFailure('The channel was switched off before this was sent.');
+            }
+
             if ($reason = $this->suppressionReason($log, $channel)) {
                 $this->suppress($log, $reason);
 
@@ -72,11 +78,34 @@ class NotifyDispatcher
             }
 
             $this->deliver($log, $channel);
-            $this->succeed($log);
         } catch (PermanentDeliveryFailure $e) {
             $this->fail($log, $e->getMessage());
+
+            return;
         } catch (Throwable $e) {
             $this->retryOrFail($log, Redactor::scrubError($e->getMessage()));
+
+            return;
+        }
+
+        $this->recordSent($log);
+    }
+
+    /**
+     * EA-8 (F-03): the message has gone. A failure to write that down is not a failed send: retrying it would send the
+     * message twice. Try the write again; if it still fails the row stays "sending", which the sweeper reports as
+     * "outcome unknown" rather than sending again.
+     */
+    private function recordSent(NotifyLog $log): void
+    {
+        for ($try = 1; $try <= 2; $try++) {
+            try {
+                $this->succeed($log);
+
+                return;
+            } catch (Throwable $e) {
+                Log::error('A message was sent but its record could not be saved.', ['log' => $log->getKey(), 'reason' => class_basename($e)]);
+            }
         }
     }
 
@@ -154,7 +183,7 @@ class NotifyDispatcher
     private function deliverInApp(NotifyLog $log, NotifyChannel $channel): void
     {
         $team = $channel->team;
-        $user = $team ? User::where('email', $log->recipient)->first() : null;
+        $user = $team ? User::whereRaw('lower(email) = ?', [mb_strtolower(trim((string) $log->recipient))])->first() : null;
 
         if (! $user || ! $user->belongsToTeam($team)) {
             throw new PermanentDeliveryFailure('No matching user found for in-app delivery.');
@@ -213,8 +242,12 @@ class NotifyDispatcher
             // EA-2 (R-04): the mail server refused for good (5xx: no such mailbox, rejected) is not retried for 43
             // minutes; a temporary refusal (4xx) or a lost connection is.
             if (self::isPermanentSmtpRefusal($e)) {
-                // EA-3: and the address is not emailed again (a hard bounce harms the sending domain for every app).
-                NotifySuppression::record(NotifySuppression::hash($log->recipient), null, '', 'hard_bounce');
+                // EA-3: and an address that does not exist is not emailed again (a hard bounce harms the sending domain
+                // for every app). EA-8 (E-01): only that. A full mailbox, a message too large or a refusal for spam or
+                // reputation says nothing about the address, and must not silence it for every company.
+                if (self::isDeadAddress($e)) {
+                    NotifySuppression::record(NotifySuppression::hash($log->recipient), null, '', 'hard_bounce');
+                }
 
                 throw new PermanentDeliveryFailure('The mail server refused the message permanently: '.Redactor::scrubError($e->getMessage()));
             }
@@ -324,6 +357,22 @@ class NotifyDispatcher
         }
 
         return $code >= 510 && $code <= 599;
+    }
+
+    /** The server says this mailbox does not exist or may not be used (550, 551, 553 and the bad-address 510/511), not that it refused this message. */
+    public static function isDeadAddress(TransportExceptionInterface $e): bool
+    {
+        $code = (int) $e->getCode();
+
+        if ($code === 0 && preg_match('/\bcode "?(\d{3})"?/i', $e->getMessage(), $m) === 1) {
+            $code = (int) $m[1];
+        }
+
+        if (! in_array($code, [510, 511, 550, 551, 553], true)) {
+            return false;
+        }
+
+        return preg_match('/spam|block|reput|blacklist|blocklist|denylist|policy|rate|limit|quota|reject|denied|greylist|too many|junk|dmarc|spf|dkim/i', $e->getMessage()) !== 1;
     }
 
     /** The Dot app that raised the event ("Dot.Sheet"), from the catalogue or the event's first sender. */
