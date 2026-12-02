@@ -24,7 +24,7 @@
                 <button type="button" wire:click="generate" class="dot-btn dot-btn-ghost btn-tall" wire:loading.attr="disabled" wire:target="generate">
                     <x-icon name="draft" />
                     <span wire:loading.remove wire:target="generate">Draft with AI</span>
-                    <span wire:loading wire:target="generate">Drafting…</span>
+                    <span wire:loading wire:target="generate" role="status">Drafting…</span>
                 </button>
             </div>
             @if($aiError)
@@ -86,10 +86,9 @@
                 </div>
                 @else
                 <div class="dot-row-actions">
-                    <x-status :kind="$tpl->is_active ? 'on' : 'off'" :label="$tpl->is_active ? 'Active' : 'Inactive'" />
+                    <x-nf.switch :on="$tpl->is_active" :label="$tpl->name.' is switched on'" :action="'toggleTemplate('.$tpl->id.')'" :can="auth()->user()->can('update', $tpl)" />
                     @can('update', $tpl)
                     <button type="button" wire:click="editTemplate({{ $tpl->id }})" class="dot-btn dot-btn-ghost dot-btn-small" aria-label="Edit {{ $tpl->name }}">Edit</button>
-                    <button type="button" wire:click="toggleTemplate({{ $tpl->id }})" class="dot-btn dot-btn-ghost dot-btn-small" aria-label="Toggle {{ $tpl->name }}">Toggle</button>
                     @endcan
                     @can('delete', $tpl)
                     <button type="button" wire:click="confirmDelete({{ $tpl->id }})" class="row-action" aria-label="Remove {{ $tpl->name }}">Remove</button>

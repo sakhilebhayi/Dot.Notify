@@ -86,10 +86,9 @@
                 </div>
                 @else
                 <div class="dot-row-actions">
-                    <x-status :kind="$rule->is_active ? 'on' : 'off'" :label="$rule->is_active ? 'Active' : 'Inactive'" />
+                    <x-nf.switch :on="$rule->is_active" :label="'Rule '.$rule->trigger_event.' is switched on'" :action="'toggleRule('.$rule->id.')'" :can="auth()->user()->can('update', $rule)" />
                     @can('update', $rule)
                     <button type="button" wire:click="edit({{ $rule->id }})" class="dot-btn dot-btn-ghost dot-btn-small" aria-label="Edit {{ $rule->trigger_event }}">Edit</button>
-                    <button type="button" wire:click="toggleRule({{ $rule->id }})" class="dot-btn dot-btn-ghost dot-btn-small" aria-label="Toggle {{ $rule->trigger_event }}">Toggle</button>
                     @endcan
                     @can('delete', $rule)
                     <button type="button" wire:click="confirmDelete({{ $rule->id }})" class="row-action" aria-label="Remove {{ $rule->trigger_event }}">Remove</button>

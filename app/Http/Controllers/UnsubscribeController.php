@@ -25,7 +25,8 @@ class UnsubscribeController extends Controller
 
         $definition = $event !== '' ? $catalogue->find($event) : null;
         $kind = $definition['event'] ?? $event;
-        $label = $definition['label'] ?? ($event !== '' ? $event : 'notifications');
+        // An event outside the catalogue has no friendly name; never show its raw identifier.
+        $label = $definition['label'] ?? 'these';
 
         $view = ['company' => $team->name, 'label' => $label, 'done' => null, 'action' => $request->fullUrl()];
 

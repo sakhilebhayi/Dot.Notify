@@ -94,6 +94,8 @@ class RuleManager extends Component
         $this->conditionsJson = $rule->conditions ? json_encode($rule->conditions, JSON_PRETTY_PRINT) : '';
         $this->templateId = (string) $rule->template_id;
         $this->channelId = (string) $rule->channel_id;
+        // EA-5 (U-05): the form opens at the top of the card; take the person there.
+        $this->js("requestAnimationFrame(() => { const f = document.getElementById('rule-event'); if (f) { f.scrollIntoView({block: 'center'}); f.focus(); } })");
         $this->rateCeilingPerHour = $rule->rate_ceiling_per_hour !== null ? (string) $rule->rate_ceiling_per_hour : '';
         $this->isActive = $rule->is_active;
         $this->showForm = true;

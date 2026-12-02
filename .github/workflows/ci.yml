@@ -59,3 +59,70 @@ jobs:
           MAIL_MAILER: array
           BROADCAST_CONNECTION: log
         run: ./vendor/bin/phpunit --colors=never
+
+  # EA-5: automated accessibility (axe-core, WCAG 2.2 A/AA) on the real pages, signed in and signed out, light and dark,
+  # phone and desktop, plus a no-sideways-scroll check. Serious or critical violations fail the run. A throwaway local
+  # account on a scratch SQLite database; nothing here touches production.
+  a11y:
+    name: accessibility (axe)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          tools: composer:v2
+          coverage: none
+          extensions: sqlite3, pdo_sqlite, mbstring, intl, bcmath, curl
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Prepare the app on a scratch database
+        run: |
+          cp .env.example .env
+          composer install --no-interaction --prefer-dist --no-progress
+          sed -i 's/^DB_CONNECTION=.*/DB_CONNECTION=sqlite/; /^DB_DATABASE=/d; /^DB_HOST=/d; /^DB_PORT=/d; /^DB_USERNAME=/d; /^DB_PASSWORD=/d; s#^APP_URL=.*#APP_URL=http://127.0.0.1:8000#; s/^MAIL_MAILER=.*/MAIL_MAILER=array/; s/^BROADCAST_CONNECTION=.*/BROADCAST_CONNECTION=log/; s/^QUEUE_CONNECTION=.*/QUEUE_CONNECTION=sync/' .env
+          printf 'DOTSSO_ENABLED=false\nNOTIFY_ENTITLEMENT_CHECK=false\nAPP_DEBUG=false\n' >> .env
+          touch database/database.sqlite
+          php artisan key:generate
+          php artisan migrate --force
+          npm ci --no-audit --no-fund
+          npm run build
+          echo "A11Y_PASSWORD=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
+
+      - name: Throwaway account and company
+        run: |
+          php artisan tinker --execute '
+            $u = App\Models\User::factory()->withPersonalTeam()->create(["email" => "a11y@notify.test", "name" => "Accessibility Check", "password" => bcrypt(getenv("A11Y_PASSWORD"))]);
+            $t = App\Models\Team::forceCreate(["user_id" => $u->id, "name" => "Example Company", "personal_team" => false]);
+            $u->forceFill(["current_team_id" => $t->id])->save();
+            $c = App\Models\NotifyChannel::create(["team_id" => $t->id, "type" => "email", "name" => "Primary mail"]);
+            App\Models\NotifyChannel::create(["team_id" => $t->id, "type" => "webhook", "name" => "Ops hook", "config" => ["url" => "https://hooks.example.com/x"]]);
+            $tp = App\Models\NotifyTemplate::create(["team_id" => $t->id, "name" => "Invoice overdue", "subject" => "Invoice {{ number }}", "body" => "Invoice {{ number }} is overdue.", "channel_type" => "email"]);
+            $r = App\Models\NotifyRule::create(["team_id" => $t->id, "template_id" => $tp->id, "channel_id" => $c->id, "trigger_event" => "invoice.overdue"]);
+            foreach (["sent", "failed", "retrying", "suppressed"] as $i => $st) { App\Models\NotifyLog::create(["team_id" => $t->id, "channel_id" => $c->id, "rule_id" => $r->id, "recipient" => "person$i@example.test", "subject" => "Invoice INV-$i", "body_preview" => "Invoice INV-$i is overdue.", "status" => $st, "attempts" => 1, "sent_at" => $st === "sent" ? now() : null, "event" => "invoice.overdue"]); }
+            $u->notify(new App\Notifications\QueuedNotificationDelivered(App\Models\NotifyLog::first()));
+            $link = Illuminate\Support\Facades\URL::signedRoute("notify.unsubscribe", ["t" => $t->id, "e" => "invoice.overdue", "h" => App\Models\NotifySuppression::hash("person0@example.test")]);
+            file_put_contents(getenv("GITHUB_ENV"), "TEAM_ID=".$t->id."\nUNSUBSCRIBE=".parse_url($link, PHP_URL_PATH)."?".parse_url($link, PHP_URL_QUERY)."\n", FILE_APPEND);'
+
+      - name: Serve
+        run: |
+          php artisan serve --port=8000 > serve.log 2>&1 &
+          for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:8000/up && break; sleep 1; done
+
+      - name: axe scan
+        env:
+          BASE: http://127.0.0.1:8000
+          EMAIL: a11y@notify.test
+          PASSWORD: ${{ env.A11Y_PASSWORD }}
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.49.1 @axe-core/playwright@4.10.1
+          npx playwright install --with-deps chromium
+          node tests/a11y/axe-pages.mjs
