@@ -12,6 +12,10 @@ on:
 
 # EA-7 (O-08): the group names the event too, so a push to main can no longer cancel the run a deploy is waiting on
 # through workflow_call, and a newer push to a pull request still replaces that pull request's older run.
+# EA-8 (O-02): the workflow can read the repository and nothing else.
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true

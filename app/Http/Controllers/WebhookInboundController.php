@@ -9,6 +9,7 @@ use App\Models\NotifyRule;
 use App\Models\NotifyWebhook;
 use App\Models\Team;
 use App\Services\Notify\Redactor;
+use App\Services\Notify\RuleConditions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -71,7 +72,7 @@ class WebhookInboundController extends Controller
         }
 
         $decoded = json_decode($rawBody, true);
-        $decoded = is_array($decoded) ? $decoded : [];
+        $decoded = $decoded;
         // EA-1 (S-06): secret-looking keys are masked before anything is stored or rendered.
         $payload = Redactor::payload($decoded, []);
 
@@ -128,6 +129,16 @@ class WebhookInboundController extends Controller
         // system can trigger unbounded NotifyLog creation from a single
         // NotifyRule; NotifySchedule's recipients list is inherently
         // bounded, so it doesn't need the same guard.
+        // EA-8 (F-02): the rule's own conditions, tested against the incoming payload.
+        if (! RuleConditions::pass($rule->conditions, is_array($decoded) ? $decoded : [])) {
+            $inboundEvent->update([
+                'status' => 'ignored',
+                'note' => "The rule's conditions for \"{$triggerEvent}\" were not met; nothing was sent.",
+            ]);
+
+            return response()->json(['status' => 'received'], 200);
+        }
+
         if ($rule->isOverRateCeiling()) {
             $inboundEvent->update([
                 'status' => 'ignored',

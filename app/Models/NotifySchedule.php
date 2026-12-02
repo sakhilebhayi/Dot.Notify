@@ -77,8 +77,10 @@ class NotifySchedule extends Model
 
     public function nextRunAfter(Carbon $now): Carbon
     {
+        // The cron library answers in the schedule's own time zone. next_run_at is compared with now() (UTC), so it is
+        // stored in UTC: stored as 09:00 SAST wall time it would be read as 09:00 UTC and fire two hours late.
         return Carbon::instance(
             (new CronExpression($this->cron_expression))->getNextRunDate($now->copy()->toDateTime(), 0, false, $this->timezone ?: 'UTC')
-        );
+        )->setTimezone('UTC');
     }
 }

@@ -49,7 +49,7 @@
             <div class="form-span">
                 <label class="nf-label" for="rule-conditions">Conditions (JSON, optional)</label>
                 <textarea id="rule-conditions" wire:model="conditionsJson" rows="2" placeholder='{"amount_gt": 100}' class="dot-input dot-input-code" @error('conditionsJson') aria-invalid="true" @enderror></textarea>
-                <p class="nf-help">Conditions can test the event's own values only, never what the recipient has done (such as when they last signed in).</p>
+                <p class="nf-help">Send only when the event's own values match: {"status": "overdue"} or {"amount_gt": 100} (also _gte, _lt, _lte, _not). Never what the recipient has done, such as when they last signed in.</p>
                 @error('conditionsJson')<p class="nf-error">{{ $message }}</p>@enderror
             </div>
             <div>

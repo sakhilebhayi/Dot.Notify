@@ -465,6 +465,9 @@ jobs:
           if [ "$(envval BROADCAST_CONNECTION)" = "reverb" ]; then
             echo "::warning::BROADCAST_CONNECTION=reverb, but Reverb cannot run on shared cPanel: every broadcast is queued for a server that is not there and fails. Set BROADCAST_CONNECTION=log (live updates stay off either way)."
           fi
+          case "$(envval MAIL_MAILER)" in
+            log|array|"") echo "::warning::MAIL_MAILER=$(envval MAIL_MAILER): every email Notify sends is written to a log, not delivered. Set a real mailer in the host .env." ;;
+          esac
           for KEYNAME in QUEUE_CONNECTION CACHE_STORE SESSION_DRIVER; do
             if [ "$(envval "$KEYNAME")" = "redis" ]; then echo "::warning::$KEYNAME=redis, but this host has no Redis. Use database."; fi
           done

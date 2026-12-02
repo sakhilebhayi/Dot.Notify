@@ -27,9 +27,12 @@ trait HasTeamScope
     protected static function bootHasTeamScope(): void
     {
         static::addGlobalScope('team', function (Builder $builder): void {
-            if (Auth::check() && Auth::user()->currentTeam) {
-                $builder->where($builder->getModel()->getTable().'.team_id', Auth::user()->currentTeam->id);
+            if (! Auth::check()) {
+                return;
             }
+
+            // EA-8 (S-01): a signed-in person with no current company sees nothing, never every company's rows.
+            $builder->where($builder->getModel()->getTable().'.team_id', data_get(Auth::user(), 'currentTeam.id') ?? 0);
         });
     }
 }
