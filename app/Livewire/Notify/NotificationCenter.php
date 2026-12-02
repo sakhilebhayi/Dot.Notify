@@ -4,11 +4,15 @@ namespace App\Livewire\Notify;
 
 use App\Models\NotifyLog;
 use App\Services\Notify\Redactor;
+use Illuminate\Database\Eloquent\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
+/**
+ * @property-read Collection<int, NotifyLog> $logs
+ */
 class NotificationCenter extends Component
 {
     public string $filterStatus = '';

@@ -45,16 +45,25 @@ class NotifyInboundEvent extends Model
         'verified_at' => 'datetime',
     ];
 
+    /**
+     * @return BelongsTo<Team, $this>
+     */
     public function team(): BelongsTo
     {
         return $this->belongsTo(Team::class);
     }
 
+    /**
+     * @return BelongsTo<NotifyWebhook, $this>
+     */
     public function webhook(): BelongsTo
     {
         return $this->belongsTo(NotifyWebhook::class, 'notify_webhook_id');
     }
 
+    /**
+     * @return BelongsTo<NotifyLog, $this>
+     */
     public function log(): BelongsTo
     {
         return $this->belongsTo(NotifyLog::class, 'notify_log_id');

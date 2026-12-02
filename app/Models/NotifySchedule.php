@@ -42,11 +42,17 @@ class NotifySchedule extends Model
         'next_run_at' => 'datetime',
     ];
 
+    /**
+     * @return BelongsTo<Team, $this>
+     */
     public function team(): BelongsTo
     {
         return $this->belongsTo(Team::class);
     }
 
+    /**
+     * @return BelongsTo<NotifyRule, $this>
+     */
     public function rule(): BelongsTo
     {
         return $this->belongsTo(NotifyRule::class, 'rule_id');

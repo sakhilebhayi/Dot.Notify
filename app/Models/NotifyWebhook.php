@@ -36,11 +36,17 @@ class NotifyWebhook extends Model
         'last_received_at' => 'datetime',
     ];
 
+    /**
+     * @return BelongsTo<Team, $this>
+     */
     public function team(): BelongsTo
     {
         return $this->belongsTo(Team::class);
     }
 
+    /**
+     * @return HasMany<NotifyInboundEvent, $this>
+     */
     public function inboundEvents(): HasMany
     {
         return $this->hasMany(NotifyInboundEvent::class);

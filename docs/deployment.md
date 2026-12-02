@@ -1,33 +1,22 @@
 # Deploying Dot.Notify
 
-Production target: `https://notify.infodot.co.za`, on the shared cPanel account that also runs the other Dot apps. This document describes the deploy pipeline in `.github/workflows/`. **Nothing here has been run against a host**: the workflows were written from the InfoDot and Dot.Agents pipelines, checked with actionlint and `bash -n`, and their host scripts were exercised only against a fake local host. The first real run is the first real test.
+Production target: `https://notify.infodot.co.za`, on the shared cPanel account that also runs the other Dot apps, on SQLite. This document describes the deploy pipeline in `.github/workflows/`. It has been run against the real host many times; the sections below say what it does and what it does not.
 
-The pipeline is **inert** until you do the setup below: it only starts when someone dispatches it by hand, and it stops at its first SSH step until the secrets and the host exist. GitHub offers a `workflow_dispatch` workflow in the Actions tab only once the file is on the default branch (`main`); the trunk this pipeline is stacked on, `main`, is not merged there.
+The pipeline only starts when someone dispatches it by hand (Actions, `deploy.yml`, from `main`). GitHub offers a `workflow_dispatch` workflow in the Actions tab once the file is on the default branch, which it is.
 
 | Workflow | Runs | What it does |
 |---|---|---|
-| `ci.yml` | every PR, pushes to the trunk; called by `deploy.yml` | PHPUnit on PHP 8.4, in-memory SQLite. The release gate. No Pint, no asset build. |
+| `ci.yml` | every PR, pushes to `main`; called by `deploy.yml` | Style (Pint), static analysis (PHPStan level 5, no baseline), `composer audit --locked`, PHPUnit on PHP 8.4 with in-memory SQLite (production is SQLite too), and an axe accessibility sweep. The release gate. |
 | `drift.yml` | manual, **read-only** | Compares every tracked file of `main` with the host's copy (sha256) and prints counts and paths. Run it before the takeover. |
 | `deploy.yml` | manual: `confirm=adopt` once, then `confirm=deploy` | See "What a deploy does". |
 
-Both manual workflows refuse to run from any branch except `main` (the runner builds the frontend and runs the gate from the branch you start it on; the host checks out that same branch). When the trunk lands on `main`, change `DEPLOY_BRANCH` at the top of both files to `main`.
+Both manual workflows refuse to run from any branch except `main` (the runner builds the frontend and runs the gate from the branch you start it on; the host checks out that same branch).
 
-## Read this first: what the trunk contains
+## Read this first: the database
 
-The branch the host runs, `main`, is the unmerged real-time trunk. These open PRs are stacked on it (merge order, bottom first). Deploy the stack, not the trunk alone.
+Production runs on **SQLite** (`database/database.sqlite`, WAL, immediate transactions). The rollback copy contains that file, but a tar of a live SQLite file is not a consistent copy, so a deploy also takes one with writes stopped: `php artisan notify:backup-database` (SQLite's online backup API) writes `storage/backups/notify-<date>_<time>.sqlite` after maintenance mode starts and before any code or migration changes; a failed copy stops the deploy. The newest 14 are kept. Copying them off the host is still a separate step, as is InfoDot's `backups.yml` (mode `run`, then `verify`, key `notify`). Keep a copy of `APP_KEY` apart from the backups: stored channel secrets are encrypted with it and a backup cannot be read without it.
 
-| PR | Branch | What it adds | Migrations / data |
-|---|---|---|---|
-| #2 | `feat/sso-redeem` | signed InfoDot SSO redeem | `teams.infodot_team_uuid` |
-| #3 | `feat/notify-ingest-reliability` | service ingest API (`POST /api/ingest/events`), queued delivery, hardening | four migrations: delivery columns and indexes; wider secret columns; **encrypts existing channel `config` and webhook `signing_secret` with `APP_KEY`** (idempotent, `down()` is a deliberate no-op); unique `(team_id, platform, idempotency_key)`. PR says back up first and do not change `APP_KEY` afterwards |
-| #5 | `feat/viewer-role` | read-only viewer role | none |
-| #6 | `feat/event-catalogue` | event catalogue, per-company switches, opt-outs | `notify_preferences.event`, `notify_logs.event` (additive) |
-
-On the trunk alone Notify has **no ingest endpoint**, so no Dot app can send it anything, and SSO redeem needs a database shared with InfoDot. Notify is also where every other app's email goes: **deploy it before enabling `NOTIFY_INGEST_*` in Tasks, Auction or Ehail.**
-
-Migrations are not run by `adopt` (unless you ask), but **a normal `deploy` always runs them**. The rollback copy contains a SQLite file; it does **not** contain a PostgreSQL or MySQL database.
-
-**Back up the database before the first migration run, and keep a copy of `APP_KEY`.** PR #3 encrypts stored channel secrets in place; between deploying the code and that migration a plaintext channel config would fail to decrypt, which is why a deploy migrates in the same run. The rollback copy contains `.env` but no Postgres database.
+A normal `deploy` always runs migrations; `adopt` does not unless asked. If you ever move to a server database (MySQL or PostgreSQL) the rollback copy no longer holds it and the pipeline's snapshot step is skipped, so take your own backup first.
 
 ## Reverb does not run here
 
@@ -58,7 +47,7 @@ How the write is made safe (copied from the Dot.Agents/Dot.docs pipelines, after
 - If a hand-made cron line for this app exists (no marker) it is left alone and a warning says so: delete it in cPanel (Cron Jobs) or the scheduler and worker run twice.
 - Each line writes its last output to `storage/logs/cron-scheduler.log` / `cron-queue.log` (overwritten every minute): read these first when a job seems not to run.
 - `queue:restart` runs after the write so a worker that started before the release exits and the next minute's worker has the new code.
-- The queue worker is cron-driven (`--stop-when-empty --max-time=50`, one per minute), not a daemon. Jobs wait up to a minute for a worker. Do not use the repository's `deploy/queue-worker.*`, `deploy/scheduler.*` files here: they are for a server with systemd or Supervisor.
+- The queue worker is cron-driven (`--stop-when-empty --max-time=50`, one per minute), not a daemon. Jobs wait up to a minute for a worker. Do not use the repository's `deploy/queue-worker.*` and `deploy/reverb.*` files here: they are for a server with systemd or Supervisor (a VPS), and there is no `deploy/scheduler.*` file at all (the scheduler is the one `schedule:run` cron line above).
 
 ## Prerequisites checklist
 
@@ -182,22 +171,22 @@ Why these values: `QUEUE_CONNECTION`, `CACHE_STORE` and `SESSION_DRIVER` must be
 1. Tick the checklist above, then take a **database backup** in cPanel and copy `.env` (and `APP_KEY`) somewhere safe.
 2. If the folder already holds a running copy of the app, run **Drift Report** (`drift.yml`, from `main`) and read it: how many tracked files differ, which are absent, host-only migrations.
 3. Run **Deploy to Production** with `confirm=adopt`. It makes a rollback copy, turns the folder into a checkout of `origin/main` without deleting anything untracked (`.env`, `storage/`, uploads), installs dependencies, ships the build, forces `APP_DEBUG=false` and `APP_ENV=production`, **lists** pending migrations (it does not run them), rebuilds caches, installs the cron lines and checks the site.
-4. Read the pending-migration list and the stacked-PR table above. Back up again if the list contains a data-changing migration.
+4. Read the pending-migration list and the database section above. Back up again if the list contains a data-changing migration.
 5. Run **Deploy to Production** with `confirm=deploy` (or `adopt` with `migrate=migrate` if you want the takeover to migrate). It runs the CI gate first, then everything above, and always migrates.
 6. Open the site, sign in through InfoDot, and watch `storage/logs/cron-queue.log` once to see a worker run.
 
 ## Every release after that
 
-Run **Deploy to Production** with `confirm=deploy`, started from `main`. If a PR is merged into the trunk, the next run ships it.
+Run **Deploy to Production** with `confirm=deploy`, started from `main`. If a PR is merged into `main`, the next run ships it.
 
 ## What a deploy does
 
 1. **Check the inputs**: `confirm` must be `deploy` or `adopt`; the run must start from `main`.
-2. **CI gate**: the whole of `ci.yml`. Red means nothing was touched. (`ci.yml` declares `cancel-in-progress` for its `ci-<ref>` group: a push to the trunk while a release's gate is running may cancel one of the two, and the release then goes red before it reaches the host. Run it again.)
+2. **CI gate**: a green CI run for the exact commit is reused when one exists, otherwise the whole of `ci.yml` runs. Red means nothing was touched. Its concurrency group names the event, so a push to `main` no longer cancels the run a release is waiting on.
 3. **Build on the runner** (`npm ci && npm run build`, Node 22), then check `public/build/manifest.json`: every `resources/css|js/...` path an `@vite()` call asks for is a manifest key, and every built file exists and is non-empty.
-4. **On the host**: a rollback copy `~/dot-notify-<mode>-<time>.tgz` (the newest three kept; excludes `vendor`, `node_modules`, `storage/logs`, `public/build`); maintenance mode; code to `origin/main` (an explicit refspec, so a single-branch checkout works); host-only migration files moved to `~/dot-notify-quarantine-<time>/`; `composer install --no-dev`; `.env` invariants; the staged build swapped into `public/build` and mirrored into the docroot's `build/`; migrations; targeted cache clears and rebuilds; `php artisan up`.
+4. **On the host**: a rollback copy `~/dot-notify-<mode>-<time>.tgz` (the newest three kept; excludes `vendor`, `node_modules`, `storage/logs`, `public/build`); maintenance mode; a consistent database snapshot (above); code to exactly the commit the gate tested and the runner built from (it must be on `origin/main`; an explicit refspec, so a single-branch checkout works); host-only migration files moved to `~/dot-notify-quarantine-<time>/`; `composer install --no-dev`; `.env` invariants (`APP_DEBUG=false`, `APP_ENV=production`, `LOG_STACK=daily`, which keeps 14 daily log files instead of one that never rotates); the staged build swapped into `public/build` and mirrored into the docroot's `build/`; migrations; targeted cache clears and rebuilds; `php artisan up`.
 5. **Cron lines** (above).
-6. **Smoke check from the runner**: `/` and `/login` answer 200, `/up` answers 200, every built CSS and JS file answers 200 from `/build/`, a `POST /up` (a harmless 405) does not return a debug page, and the app folder is not served. Each page is asked up to three times (the host's edge firewall sometimes refuses a runner IP with 403).
+6. **Smoke check from the runner**: `/` and `/up` answer 200 (`/up` also fails when the database is unreachable or a queued job has waited 30 minutes, which means the worker stopped), `/login` answers 302 to `/sso/login`, every built CSS and JS file answers 200 from `/build/`, a `POST /up` (a harmless 405) does not return a debug page, and the app folder is not served (a file counts as served only when its first bytes are the file, because the host's bot page answers a runner with a 200 challenge page for anything). `/up/scheduler` reports whether cron ran in the last 10 minutes; it is a warning, never a gate, because the cron order can be paused on purpose. `/up/realtime` exists only where `BROADCAST_CONNECTION=reverb` and shows its detail only to a caller holding `NOTIFY_HEALTH_TOKEN`. Each page is asked up to three times (the host's edge firewall sometimes refuses a runner IP with 403).
 
 Never touched: `.env` (except forcing `APP_DEBUG` and `APP_ENV`), `storage/`, `database/` (including a SQLite file), uploads.
 
@@ -209,9 +198,9 @@ Never touched: `.env` (except forcing `APP_DEBUG` and `APP_ENV`), `storage/`, `d
 
 ## Rollback
 
-Code and files only. Over SSH: put the site in maintenance mode, `tar xzf ~/dot-notify-<mode>-<time>.tgz -C <app folder>` (it restores tracked files, `.env`, `storage/` and a SQLite file as they were), `composer install --no-dev`, rebuild the caches, `php artisan up`. This pipeline always deploys the branch tip, so reverting a release for good means reverting the commit on `main` and deploying that.
+Code and files only. Over SSH: put the site in maintenance mode, `tar xzf ~/dot-notify-<mode>-<time>.tgz -C <app folder>` (it restores tracked files, `.env`, `storage/` and a SQLite file as they were), `composer install --no-dev`, rebuild the caches, `php artisan up`. A release deploys the commit you started it from, so reverting for good means reverting the commit on `main` and deploying that.
 
-**A migration is not undone by the rollback copy** unless the database is a SQLite file. Restore the database from your own backup, and read the data-changing migrations in the stacked-PR table before you do (several have a `down()` that is lossy or a no-op).
+**A migration is not undone by the rollback copy.** To undo one, stop writes, restore the pre-deploy snapshot from `storage/backups/` over `database/database.sqlite` (with its APP_KEY), restore the code copy, and bring the site up. Some data migrations have a `down()` that is lossy or a no-op; the snapshot is the way back.
 
 ## How to read the log
 
@@ -222,20 +211,13 @@ Code and files only. Over SSH: put the site in maintenance mode, `tar xzf ~/dot-
 
 ## Known limits
 
-- **Nothing was run against a host.** Untested on the real account: the `find` for the app folder, `rsync` to `public/build.incoming`, `flock`, the real `crontab`, cPanel's LiteSpeed in front of the app, the docroot wiring, the smoke URLs from a GitHub runner.
-- The shared-crontab block was run against a fake `crontab` (empty first reads, other apps' lines, a stray line, a bad read-back); `flock` itself was not exercised (macOS has none), the real file lock is only as good as the reference pipelines that use it.
 - No Reverb (above): no live updates, by design, until a host that can run it exists.
-- No scheduler watchdog and no `/up/scheduler` probe (Dot.Agents has both); a dead cron is found by reading `cron-scheduler.log` or by a missing effect.
-- No automated database backup, and no restore automation. The pipeline neither takes nor verifies a database backup; it prints the driver and warns.
+- Backups stay on the same disk as the database until the owner copies them off the host; an alert on backup age is an owner item.
+- A failure after maintenance mode started leaves the site down on purpose, with the way back in the log; nothing pages a person yet.
 - A deploy always migrates; there is no "deploy without migrating" except in `adopt`.
-- A release deploys the branch tip, not a chosen commit or tag.
 - One server, one crontab, one queue: the worker count is whatever `* * * * *` and `--max-time=50` give you.
-- `ci.yml` is the other PR's file and is not changed here. It runs PHPUnit only; it does not run Pint, PHPStan or an asset build, and it never touches Postgres or MySQL. No stacked PR reports a MySQL run.
-- Email is plain text only (PR #3 "Not done").
-- Only the first matching active rule per event is used (no fan-out).
-- Webhook-inbound and schedule logs are delivered by the minute sweeper, not instantly.
-- There is no preferences screen and no unsubscribe link in email footers (PR #6).
-
+- CI runs on SQLite only, because production is SQLite; no MySQL or PostgreSQL run is made.
+- Email is plain text only. Only the first matching active rule per event is used (no fan-out). Webhook-inbound and schedule logs are delivered by the minute sweeper, not instantly.
 
 ### Central sign-in through InfoDot (R-54), off until the owner turns it on
 

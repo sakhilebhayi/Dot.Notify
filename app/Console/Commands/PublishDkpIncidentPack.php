@@ -194,7 +194,7 @@ class PublishDkpIncidentPack extends Command
                 'method' => 'batch completion status tracking, not manual review',
             ],
             'impact' => [
-                'systems' => [$batch->template?->channel_type ?? 'unknown channel'],
+                'systems' => [data_get($batch, 'template.channel_type') ?? 'unknown channel'],
                 'description' => "Batch '{$batch->name}': {$batch->failed_count} of {$batch->total_recipients} recipients failed ({$failureRate}% failure rate).",
                 ...($this->option('business-cost-estimate') ? ['business_cost_estimate' => $this->option('business-cost-estimate')] : []),
             ],

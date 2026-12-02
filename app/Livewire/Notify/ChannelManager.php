@@ -78,8 +78,8 @@ class ChannelManager extends Component
             ->groupBy('channel_id')
             ->get()
             ->mapWithKeys(fn ($row) => [(int) $row->channel_id => [
-                'count' => (int) $row->sent_count,
-                'last' => Carbon::parse($row->last_sent_at),
+                'count' => (int) $row->getAttribute('sent_count'),
+                'last' => Carbon::parse($row->getAttribute('last_sent_at')),
             ]])
             ->all();
     }

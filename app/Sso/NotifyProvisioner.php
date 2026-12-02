@@ -61,9 +61,7 @@ class NotifyProvisioner implements UserProvisioner
     public function sendClaimCode(Authenticatable $user, string $code, int $minutes): void
     {
         if ($user instanceof User) {
-            if ($user instanceof User) {
-                Mail::to($user->email)->send(new SsoClaimCodeMail($user->name, $code, $minutes));
-            }
+            Mail::to($user->email)->send(new SsoClaimCodeMail($user->name, $code, $minutes));
         }
     }
 }

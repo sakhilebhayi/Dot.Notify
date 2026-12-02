@@ -36,16 +36,19 @@ abstract class TeamResourcePolicy
         return $this->canManage($user, $team ?? $user->currentTeam);
     }
 
+    /** @param  Model&object{team: Team|null}  $resource */
     public function update(User $user, Model $resource): bool
     {
         return $this->canManage($user, $resource->team);
     }
 
+    /** @param  Model&object{team: Team|null}  $resource */
     public function delete(User $user, Model $resource): bool
     {
         return $this->canManage($user, $resource->team);
     }
 
+    /** @param  Model&object{team: Team|null}  $resource */
     private function belongsTo(User $user, Model $resource): bool
     {
         return $resource->team !== null && $user->belongsToTeam($resource->team);

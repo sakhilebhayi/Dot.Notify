@@ -15,12 +15,14 @@ use App\Policies\NotifyTemplatePolicy;
 use App\Policies\NotifyWebhookPolicy;
 use App\Services\Notify\UrlGuard;
 use App\Support\EssentialCron;
+use App\Support\HealthReport;
 use Illuminate\Foundation\Events\DiagnosingHealth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
+use RuntimeException;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -41,7 +43,15 @@ class AppServiceProvider extends ServiceProvider
 
         // /up answered 200 whenever PHP booted, even with the database down. The framework dispatches DiagnosingHealth
         // before it renders the page: a failing query turns the answer into a 500 (the exception text is never shown).
-        Event::listen(DiagnosingHealth::class, fn () => DB::select('select 1'));
+        // EA-7 (O-05): and a queue whose oldest waiting job has waited past the limit means the worker is not running, so
+        // that is a 500 too. The cron heartbeat is a separate warning (/up/scheduler).
+        Event::listen(DiagnosingHealth::class, function (): void {
+            DB::select('select 1');
+
+            if (HealthReport::queueIsStuck()) {
+                throw new RuntimeException('The queue worker has stopped.');
+            }
+        });
 
         // R-50: Livewire updates from a page in the signed-in area carry that page's entitlement check with them.
         Livewire::addPersistentMiddleware([EnsureCompanyEntitled::class]);
