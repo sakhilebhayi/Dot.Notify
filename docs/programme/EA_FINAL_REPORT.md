@@ -39,11 +39,11 @@ and idempotency that held under eight-way races. Performance was the strongest a
 
 | Phase | PR | What it closed |
 | --- | --- | --- |
-| EA-0 audit and plan | #35 | Baseline 5.1, findings register, plan |
-| EA-1 security and tenant isolation | #36 | Ingest and webhook hardening, outbound address guard |
-| EA-2 reliability and communication | #37 | Atomic claim, retries, schedules catch-up, scheduler heartbeat, essential cron |
-| EA-3 POPIA and email | #39 | Suppression, one-click unsubscribe, branded mail, retention, data export |
-| EA-4 functional and AI | #41 | AI draft bounded and honest, functional gaps |
+| EA-0 audit and plan | #44 | Baseline 5.1, findings register, plan |
+| EA-1 security and tenant isolation | #45 | Ingest and webhook hardening, outbound address guard |
+| EA-2 reliability and communication | #46 | Atomic claim, retries, schedules catch-up, scheduler heartbeat, essential cron |
+| EA-3 POPIA and email | #47 | Suppression, one-click unsubscribe, branded mail, retention, data export |
+| EA-4 functional and AI | #48 | AI draft bounded and honest, functional gaps |
 | EA-5 UX and accessibility | #49 | Switches, focus, headings, contrast, axe in CI |
 | EA-6 performance | #51 | Indexes, range filters, bounded search counts, measured at 400k rows |
 | EA-7 CI, operations, code quality | #52 | PHPStan zero and gated, Pint and audit in CI, tested-commit deploy, consistent snapshot, honest health checks, safe config |
