@@ -40,7 +40,7 @@ class PerformanceGuardsTest extends TestCase
             DB::table('notify_logs')->insert($chunk);
         }
 
-        $messages = collect(HeaderSearch::run($user, 'Invoice'))->firstWhere('key', 'log');
+        $messages = collect(HeaderSearch::run($user, 'Invoice')['groups'])->firstWhere('key', 'log');
 
         $this->assertTrue($messages['capped']);
         $this->assertSame(HeaderSearch::COUNT_CAP - count($messages['items']), $messages['more']);
