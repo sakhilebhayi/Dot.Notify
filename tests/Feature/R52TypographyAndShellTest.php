@@ -222,7 +222,7 @@ class R52TypographyAndShellTest extends TestCase
         $lines = file(base_path('dot-ui/VERSION'), FILE_IGNORE_NEW_LINES);
 
         $this->assertMatchesRegularExpression('/^[0-9a-f]{40}$/', $lines[0]);
-        $this->assertSame('0.6.1', $lines[1]);
+        $this->assertSame('0.6.3', $lines[1]);
         $this->assertFileExists(base_path('dot-ui/MANIFEST.sha256'));
         $this->assertFileExists(resource_path('views/components/dot/header.blade.php'));
         $this->assertFileExists(public_path('dot-ui/js/dot-ui-core.min.js'));
