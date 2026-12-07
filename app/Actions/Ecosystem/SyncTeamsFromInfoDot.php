@@ -4,6 +4,7 @@ namespace App\Actions\Ecosystem;
 
 use App\Models\Team;
 use App\Models\User;
+use App\Services\Notify\DefaultRules;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -110,6 +111,9 @@ class SyncTeamsFromInfoDot
                 'personal_team' => false,
                 'infodot_team_uuid' => $uuid,
             ]);
+
+            // R-81 phase 3: a new company starts with its notices on (only when that is switched on for this platform).
+            app(DefaultRules::class)->give($team);
         } elseif (filled($info['name'] ?? null) && $team->name !== $info['name']) {
             $team->forceFill(['name' => $info['name']])->save();
         }
