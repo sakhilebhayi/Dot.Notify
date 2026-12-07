@@ -7,6 +7,7 @@ use App\Http\Controllers\SchedulerHealthController;
 use App\Http\Controllers\UnsubscribeController;
 use App\Http\Controllers\WebhookInboundController;
 use App\Http\Middleware\EnsureCompanyEntitled;
+use App\Http\Middleware\FollowBusinessContext;
 use App\Models\NotifyBatch;
 use App\Models\NotifyChannel;
 use App\Models\NotifyLog;
@@ -76,6 +77,10 @@ Route::middleware([
     'auth:sanctum',
     config('jetstream.auth_session'),
     'verified',
+    // R-81: the person's companies follow InfoDot during the session (off unless DOTCONNECT_ENABLED), ahead of the
+    // company check, which then reads a company the person still has. The webhook receiver, the unsubscribe link,
+    // the ingest API, the health checks and broadcasting auth are deliberately outside.
+    FollowBusinessContext::class,
     // R-50: the current company must still hold Dot.Notify. The webhook receiver and the ingest API are outside.
     EnsureCompanyEntitled::class,
 ])->group(function () {
