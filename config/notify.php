@@ -88,6 +88,12 @@ return [
         'failed_job_days' => (int) env('NOTIFY_RETENTION_FAILED_JOB_DAYS', 30),
     ],
 
+    // R-81 phase 3: a company first created here from InfoDot starts with an email channel and every catalogued email
+    // notice switched on. Off by default; it never touches a company that already has a channel or a rule.
+    'default_rules' => [
+        'enabled' => (bool) env('NOTIFY_DEFAULT_RULES', false),
+    ],
+
     'delivery' => [
         // EA-3 (E-01, POPIA s69): direct marketing needs the recipient's consent, which Dot.Notify does not record.
         'allow_marketing' => (bool) env('NOTIFY_ALLOW_MARKETING', false),

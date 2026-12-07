@@ -3,8 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\NotifyChannel;
+use App\Models\NotifyRule;
 use App\Models\Team;
 use App\Models\User;
+use App\Services\Notify\DefaultRules;
+use App\Services\Notify\EventEnabler;
+use App\Services\Notify\NotifyEventCatalogue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Http;
@@ -272,5 +276,58 @@ class InfoDotTeamSyncTest extends TestCase
 
         $this->assertSame($before, Team::count());
         $this->assertSame($owner->currentTeam->id, $owner->fresh()->current_team_id);
+    }
+
+    // ---- R-81 phase 3: what a new company starts with ----------------------------------------------
+
+    public function test_a_new_company_gets_nothing_by_default(): void
+    {
+        $this->signIn('ann@acme.test', [$this->company(self::ACME, 'Acme Ltd', 'owner')], self::ACME);
+
+        $team = Team::where('infodot_team_uuid', self::ACME)->firstOrFail();
+        $this->assertSame(0, NotifyChannel::withoutGlobalScopes()->where('team_id', $team->id)->count());
+        $this->assertSame(0, NotifyRule::withoutGlobalScopes()->where('team_id', $team->id)->count());
+    }
+
+    public function test_with_default_rules_on_a_new_company_starts_with_an_email_channel_and_every_notice_on(): void
+    {
+        config(['notify.default_rules.enabled' => true]);
+        $this->signIn('ann@acme.test', [$this->company(self::ACME, 'Acme Ltd', 'owner')], self::ACME);
+
+        $team = Team::where('infodot_team_uuid', self::ACME)->firstOrFail();
+        $channel = NotifyChannel::withoutGlobalScopes()->where('team_id', $team->id)->sole();
+        $this->assertSame(['email', 'Email', true], [$channel->type, $channel->name, $channel->is_active]);
+
+        $events = array_keys(app(NotifyEventCatalogue::class)->all());
+        $this->assertNotEmpty($events);
+        $states = app(EventEnabler::class)->states($team);
+        foreach ($events as $event) {
+            $this->assertSame(EventEnabler::ON, $states[$event], $event);
+        }
+        $this->assertSame(count($events), NotifyRule::withoutGlobalScopes()->where('team_id', $team->id)->where('channel_id', $channel->id)->count());
+
+        // The person's own workspace is not a company and gets nothing.
+        $personal = User::where('email', 'ann@acme.test')->firstOrFail()->personalTeam();
+        $this->assertSame(0, NotifyRule::withoutGlobalScopes()->where('team_id', $personal->id)->count());
+    }
+
+    public function test_defaults_are_given_once_and_never_to_a_company_with_its_own_set_up(): void
+    {
+        config(['notify.default_rules.enabled' => true]);
+        $this->signIn('ann@acme.test', [$this->company(self::ACME, 'Acme Ltd', 'owner')], self::ACME);
+        $team = Team::where('infodot_team_uuid', self::ACME)->firstOrFail();
+
+        // The company switches one notice off; signing in again, or a second person arriving, changes nothing.
+        $event = array_key_first(app(NotifyEventCatalogue::class)->all());
+        app(EventEnabler::class)->disable($team, $event);
+        $before = NotifyRule::withoutGlobalScopes()->where('team_id', $team->id)->count();
+
+        $this->signIn('ann@acme.test', [$this->company(self::ACME, 'Acme Ltd', 'owner')], self::ACME);
+        $this->signIn('bob@acme.test', [$this->company(self::ACME, 'Acme Ltd', 'editor')], self::ACME);
+        $this->assertFalse(app(DefaultRules::class)->give($team));
+
+        $this->assertSame(EventEnabler::OFF, app(EventEnabler::class)->state($team, $event));
+        $this->assertSame($before, NotifyRule::withoutGlobalScopes()->where('team_id', $team->id)->count());
+        $this->assertSame(1, NotifyChannel::withoutGlobalScopes()->where('team_id', $team->id)->count());
     }
 }
