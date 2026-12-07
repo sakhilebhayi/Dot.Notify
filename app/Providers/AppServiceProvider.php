@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Http\Middleware\EnsureCompanyEntitled;
+use App\Http\Middleware\FollowBusinessContext;
 use App\Models\NotifyChannel;
 use App\Models\NotifyRule;
 use App\Models\NotifySchedule;
@@ -54,7 +55,9 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // R-50: Livewire updates from a page in the signed-in area carry that page's entitlement check with them.
-        Livewire::addPersistentMiddleware([EnsureCompanyEntitled::class]);
+        // R-81: and, ahead of it, the follow of the person's companies (Livewire keeps the page's own order, where
+        // FollowBusinessContext is before the check). A page without the check carries neither.
+        Livewire::addPersistentMiddleware([FollowBusinessContext::class, EnsureCompanyEntitled::class]);
 
         Gate::policy(NotifyChannel::class, NotifyChannelPolicy::class);
         Gate::policy(NotifyRule::class, NotifyRulePolicy::class);
