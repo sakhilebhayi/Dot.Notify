@@ -21,7 +21,7 @@
             </div>
             <div>
                 <label class="nf-label" for="rule-active">Active</label>
-                <select id="rule-active" wire:model="isActive" class="dot-input">
+                <select id="rule-active" wire:model="active" class="dot-input">
                     <option value="1">Active</option>
                     <option value="0">Inactive</option>
                 </select>
