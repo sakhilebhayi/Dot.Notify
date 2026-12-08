@@ -313,4 +313,101 @@ class RuleManagerTest extends TestCase
 
         $this->assertDatabaseMissing('notify_rules', ['trigger_event' => 'user.signup']);
     }
+
+    /**
+     * The "Active" list holds the words "1" and "0". The browser can only show
+     * the choice when the form's value is one of those two words, so the form
+     * keeps a word, never true or false (which showed "Active" every time).
+     */
+    public function test_a_rule_set_to_inactive_stays_inactive_after_a_form_error(): void
+    {
+        $user = User::factory()->withPersonalTeam()->create();
+
+        Livewire::actingAs($user)
+            ->test(RuleManager::class)
+            ->set('triggerEvent', 'user.signup')
+            ->set('active', '0')
+            ->call('saveRule')
+            ->assertHasErrors(['channelId'])
+            ->assertSetStrict('active', '0');
+    }
+
+    public function test_a_new_rule_saved_as_inactive_is_stored_inactive(): void
+    {
+        $user = User::factory()->withPersonalTeam()->create();
+        [$template, $channel] = $this->templateAndChannel($user);
+
+        Livewire::actingAs($user)
+            ->test(RuleManager::class)
+            ->assertSetStrict('active', '1')
+            ->set('triggerEvent', 'user.signup')
+            ->set('templateId', (string) $template->id)
+            ->set('channelId', (string) $channel->id)
+            ->set('active', '0')
+            ->call('saveRule')
+            ->assertHasNoErrors()
+            ->assertSetStrict('active', '1');
+
+        $this->assertDatabaseHas('notify_rules', ['trigger_event' => 'user.signup', 'is_active' => false]);
+    }
+
+    public function test_editing_an_inactive_rule_opens_the_form_on_inactive_and_keeps_it(): void
+    {
+        $user = User::factory()->withPersonalTeam()->create();
+        [$template, $channel] = $this->templateAndChannel($user);
+        $rule = NotifyRule::create([
+            'team_id' => $user->currentTeam->id,
+            'trigger_event' => 'user.signup',
+            'conditions' => [],
+            'template_id' => $template->id,
+            'channel_id' => $channel->id,
+            'is_active' => false,
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(RuleManager::class)
+            ->call('edit', $rule->id)
+            ->assertSetStrict('active', '0')
+            ->set('triggerEvent', 'user.joined')
+            ->call('saveRule')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('notify_rules', ['id' => $rule->id, 'trigger_event' => 'user.joined', 'is_active' => false]);
+    }
+
+    public function test_the_active_choice_accepts_only_its_two_values(): void
+    {
+        $user = User::factory()->withPersonalTeam()->create();
+        [$template, $channel] = $this->templateAndChannel($user);
+
+        Livewire::actingAs($user)
+            ->test(RuleManager::class)
+            ->set('triggerEvent', 'user.signup')
+            ->set('templateId', (string) $template->id)
+            ->set('channelId', (string) $channel->id)
+            ->set('active', 'maybe')
+            ->call('saveRule')
+            ->assertHasErrors(['active']);
+
+        $this->assertDatabaseCount('notify_rules', 0);
+    }
+
+    /** @return array{0: NotifyTemplate, 1: NotifyChannel} */
+    private function templateAndChannel(User $user): array
+    {
+        return [
+            NotifyTemplate::create([
+                'team_id' => $user->currentTeam->id,
+                'name' => 'Signup Welcome',
+                'subject' => 'Welcome',
+                'body' => 'Hi {{ name }}',
+                'channel_type' => 'email',
+            ]),
+            NotifyChannel::create([
+                'team_id' => $user->currentTeam->id,
+                'type' => 'email',
+                'name' => 'Primary Email',
+            ]),
+        ];
+    }
 }

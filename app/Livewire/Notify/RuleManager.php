@@ -39,7 +39,13 @@ class RuleManager extends Component
 
     public string $rateCeilingPerHour = '';
 
-    public bool $isActive = true;
+    /**
+     * "1" (active) or "0" (inactive): the same words the "Active" list holds.
+     * Kept as a word, not true/false, because the browser picks the option whose
+     * value equals this one; true/false matched neither, so the list always
+     * showed "Active" after a form error or when opening an inactive rule.
+     */
+    public string $active = '1';
 
     /**
      * currentTeam is null for a user with no team (e.g. a freshly
@@ -97,14 +103,13 @@ class RuleManager extends Component
         // EA-5 (U-05): the form opens at the top of the card; take the person there.
         $this->js("requestAnimationFrame(() => { const f = document.getElementById('rule-event'); if (f) { f.scrollIntoView({block: 'center'}); f.focus(); } })");
         $this->rateCeilingPerHour = $rule->rate_ceiling_per_hour !== null ? (string) $rule->rate_ceiling_per_hour : '';
-        $this->isActive = $rule->is_active;
+        $this->active = $rule->is_active ? '1' : '0';
         $this->showForm = true;
     }
 
     public function cancelEdit(): void
     {
-        $this->reset(['editingId', 'triggerEvent', 'conditionsJson', 'templateId', 'channelId', 'rateCeilingPerHour', 'isActive', 'showForm']);
-        $this->isActive = true;
+        $this->reset(['editingId', 'triggerEvent', 'conditionsJson', 'templateId', 'channelId', 'rateCeilingPerHour', 'active', 'showForm']);
     }
 
     public function saveRule(): void
@@ -141,6 +146,7 @@ class RuleManager extends Component
             'templateId' => ['required', 'integer', Rule::exists('notify_templates', 'id')->where('team_id', $team->id)],
             'channelId' => ['required', 'integer', Rule::exists('notify_channels', 'id')->where('team_id', $team->id)],
             'rateCeilingPerHour' => [Rule::when($this->rateCeilingPerHour !== '', ['integer', 'min:1'])],
+            'active' => ['required', Rule::in(['1', '0'])],
         ]);
 
         $conditions = $this->conditionsJson !== '' ? json_decode($this->conditionsJson, true) : [];
@@ -170,7 +176,7 @@ class RuleManager extends Component
             'template_id' => (int) $this->templateId,
             'channel_id' => (int) $this->channelId,
             'rate_ceiling_per_hour' => $this->rateCeilingPerHour !== '' ? (int) $this->rateCeilingPerHour : null,
-            'is_active' => $this->isActive,
+            'is_active' => $this->active === '1',
         ];
 
         if ($this->editingId) {
