@@ -99,6 +99,50 @@ return [
             ],
         ],
 
+        // InfoDot knowledge to execution, Phase 3: reminders for the steps of a business process that someone has been
+        // given. To a member of the company only. The step and process names are sent; instructions and notes stay in InfoDot.
+        'infodot' => [
+            'process.step_assigned' => [
+                'label' => 'Process step given to someone',
+                'description' => 'Someone was given a step of a business process in InfoDot. Tells that person.',
+                'channel' => 'email',
+                'recipient' => 'user',
+                'audience' => 'members',
+                'notification_type' => 'transactional',
+                'template' => [
+                    'subject' => 'Your step: {{ step_title }}',
+                    'body' => "You have a step to do in {{ process_name }}.\n\nStep: {{ step_title }}\nRun: {{ run_label }}\nGiven by: {{ assigned_by }}\nDue: {{ due_date }}\n\nOpen the run in InfoDot: {{ url }}",
+                ],
+                'data' => ['process_name', 'step_title', 'run_label', 'assigned_by', 'due_date', 'url'],
+            ],
+            'process.step_due_soon' => [
+                'label' => 'Process step due tomorrow',
+                'description' => 'A step of a business process is due tomorrow and is not done. Tells the person who has it.',
+                'channel' => 'email',
+                'recipient' => 'user',
+                'audience' => 'members',
+                'notification_type' => 'transactional',
+                'template' => [
+                    'subject' => 'Due tomorrow: {{ step_title }}',
+                    'body' => "A step in {{ process_name }} is due tomorrow.\n\nStep: {{ step_title }}\nRun: {{ run_label }}\nDue: {{ due_date }}\n\nOpen the run in InfoDot: {{ url }}",
+                ],
+                'data' => ['process_name', 'step_title', 'run_label', 'due_date', 'url'],
+            ],
+            'process.step_overdue' => [
+                'label' => 'Process step overdue',
+                'description' => 'A step of a business process passed its due date and is not done. Tells the person who has it, or the process owner when nobody has it.',
+                'channel' => 'email',
+                'recipient' => 'user',
+                'audience' => 'members',
+                'notification_type' => 'transactional',
+                'template' => [
+                    'subject' => 'Overdue: {{ step_title }}',
+                    'body' => "A step in {{ process_name }} was due on {{ due_date }} and is not done yet.\n\nStep: {{ step_title }}\nRun: {{ run_label }}\nWith: {{ assignee_name }}\n\nOpen the run in InfoDot: {{ url }}",
+                ],
+                'data' => ['process_name', 'step_title', 'run_label', 'assignee_name', 'due_date', 'url'],
+            ],
+        ],
+
         // EA-2 (R-02): Dot.Sheet and Dot.Projects forward every in-app notice ("sheet.mention", "projects.task_assigned",
         // "projects.change_submitted", ...). One family each: the title only, never the notice's text, to a member of
         // the company only (audience members).

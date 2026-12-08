@@ -24,6 +24,11 @@ class EventCatalogueTest extends TestCase
             'task.mentioned' => ['task_title', 'board_name', 'mentioned_by', 'url'],
         ],
         // EA-2: one family each for the platforms whose notices are open-ended.
+        'infodot' => [
+            'process.step_assigned' => ['process_name', 'step_title', 'run_label', 'assigned_by', 'due_date', 'url'],
+            'process.step_due_soon' => ['process_name', 'step_title', 'run_label', 'due_date', 'url'],
+            'process.step_overdue' => ['process_name', 'step_title', 'run_label', 'assignee_name', 'due_date', 'url'],
+        ],
         'sheet' => [
             'sheet.*' => ['business_name', 'workbook_name', 'title', 'url'],
         ],
@@ -100,7 +105,7 @@ class EventCatalogueTest extends TestCase
         }
 
         $this->assertEqualsCanonicalizing($expected, array_keys($this->catalogue->all()));
-        $this->assertCount(19, $this->catalogue->all());
+        $this->assertCount(22, $this->catalogue->all());
         $this->assertSame(3, $this->catalogue->version());
         $this->assertSame(array_keys(self::CONTRACT), array_keys($this->catalogue->platforms()));
     }
