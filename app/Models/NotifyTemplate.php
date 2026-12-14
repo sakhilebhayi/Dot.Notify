@@ -19,6 +19,7 @@ class NotifyTemplate extends Model
         'subject',
         'body',
         'variables',
+        'trigger_event',
         'channel_type',
         'is_active',
     ];

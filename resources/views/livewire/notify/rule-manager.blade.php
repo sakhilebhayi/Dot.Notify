@@ -16,7 +16,13 @@
         <div class="form-grid form-grid-2">
             <div>
                 <label class="nf-label" for="rule-event">Trigger Event</label>
-                <input id="rule-event" wire:model="triggerEvent" type="text" placeholder="user.signup, payment.failed, custom.*" class="dot-input dot-input-code" @error('triggerEvent') aria-invalid="true" @enderror />
+                <input id="rule-event" wire:model="triggerEvent" type="text" list="rule-event-options" placeholder="user.signup, payment.failed, custom.*" class="dot-input dot-input-code" @error('triggerEvent') aria-invalid="true" @enderror />
+                <datalist id="rule-event-options">
+                    @foreach($this->eventOptions as $event)
+                    <option value="{{ $event }}">
+                    @endforeach
+                </datalist>
+                <p class="nf-help">Pick an event from the list, or choose a template made from a starter message and its event fills in.</p>
                 @error('triggerEvent')<p class="nf-error">{{ $message }}</p>@enderror
             </div>
             <div>
@@ -28,7 +34,7 @@
             </div>
             <div>
                 <label class="nf-label" for="rule-template">Template</label>
-                <select id="rule-template" wire:model="templateId" class="dot-input" @error('templateId') aria-invalid="true" @enderror>
+                <select id="rule-template" wire:model.live="templateId" class="dot-input" @error('templateId') aria-invalid="true" @enderror>
                     <option value="">Select a template…</option>
                     @foreach($this->templateOptions as $template)
                         <option value="{{ $template->id }}">{{ $template->name }}</option>

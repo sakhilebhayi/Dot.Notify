@@ -144,6 +144,8 @@ html.dark {
 .dh-brand__name { letter-spacing:-0.01em; }
 .nf-hit-meta { display:block; font-size:0.8125rem; font-weight:400; color:var(--dsr-text-3); overflow-wrap:anywhere; }
 @media (max-width: 359.98px) { .dh-brand__name { display:none; } }
+/* T7: at 375px the name was 1px short of its width and cut to "Dot.Noti…"; a smaller mark-to-name gap gives it room. */
+@media (max-width: 399.98px) { .dh-brand { gap:6px; } }
 .nf-header .dh-brand { min-width:var(--dot-hit, 44px); }
 .nf-header--guest .dh-menu-btn { display:none; }
 

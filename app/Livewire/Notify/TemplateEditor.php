@@ -36,6 +36,12 @@ class TemplateEditor extends Component
 
     public string $notice = '';
 
+    /** T7: the starter list is open (from the card's "Starter messages" button), not folded behind the form. */
+    public bool $showStarters = false;
+
+    /** T7: the event the chosen starter was written for, kept on the new template so the rule form can fill it in. */
+    public string $starterEvent = '';
+
     /**
      * currentTeam is null for a user with no team (e.g. a freshly
      * registered user who hasn't created/joined one, or one removed from
@@ -133,12 +139,29 @@ class TemplateEditor extends Component
             $template->update($values);
             $this->notice = "{$template->name} saved.";
         } else {
-            NotifyTemplate::create($values + ['team_id' => $team->id]);
+            NotifyTemplate::create($values + ['team_id' => $team->id, 'trigger_event' => $this->starterEvent !== '' ? $this->starterEvent : null]);
             $this->notice = "{$this->templateName} added.";
         }
 
-        $this->reset(['templateName', 'purpose', 'generatedBody', 'generatedSubject', 'showForm', 'editingId', 'aiError']);
+        $this->reset(['templateName', 'purpose', 'generatedBody', 'generatedSubject', 'showForm', 'editingId', 'aiError', 'showStarters', 'starterEvent']);
         unset($this->templates);
+    }
+
+    /** T7: open the form with the starter list showing, one click from the Templates card. */
+    public function openStarters(): void
+    {
+        $team = $this->resolveCurrentTeam();
+
+        if (! $team) {
+            abort(403, 'No active team selected.');
+        }
+
+        Gate::authorize('create', [NotifyTemplate::class, $team]);
+
+        $this->reset(['templateName', 'purpose', 'generatedBody', 'generatedSubject', 'editingId', 'aiError', 'starterEvent']);
+        $this->resetValidation();
+        $this->showForm = true;
+        $this->showStarters = true;
     }
 
     /**
@@ -165,10 +188,12 @@ class TemplateEditor extends Component
         $this->generatedSubject = $starter['subject'];
         $this->generatedBody = $starter['body'];
         $this->channelType = 'email';
+        $this->starterEvent = $starter['event'];
         $this->showForm = true;
+        $this->showStarters = false;
         $this->aiError = '';
         $this->resetValidation();
-        $this->notice = "{$starter['name']} is in the form. Change anything, then save; use it in a rule with the trigger event {$starter['event']}.";
+        $this->notice = "{$starter['name']} is in the form. Change anything, then save; a rule that uses it fills in the trigger event {$starter['event']}.";
         $this->js("requestAnimationFrame(() => { const f = document.getElementById('template-name'); if (f) { f.scrollIntoView({block: 'center'}); f.focus(); } })");
     }
 
@@ -191,7 +216,7 @@ class TemplateEditor extends Component
 
     public function cancelForm(): void
     {
-        $this->reset(['templateName', 'purpose', 'generatedBody', 'generatedSubject', 'showForm', 'editingId', 'aiError']);
+        $this->reset(['templateName', 'purpose', 'generatedBody', 'generatedSubject', 'showForm', 'editingId', 'aiError', 'showStarters', 'starterEvent']);
         $this->resetValidation();
     }
 

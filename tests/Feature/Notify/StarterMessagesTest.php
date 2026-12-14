@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Notify;
 
+use App\Livewire\Notify\RuleManager;
 use App\Livewire\Notify\TemplateEditor;
 use App\Models\NotifyTemplate;
 use App\Models\User;
@@ -84,5 +85,54 @@ class StarterMessagesTest extends TestCase
         $user = User::factory()->withPersonalTeam()->create();
 
         Livewire::actingAs($user)->test(TemplateEditor::class)->call('useStarter', 'castle')->assertSet('templateName', '')->assertSet('showForm', false);
+    }
+
+    public function test_the_starters_are_one_click_from_the_templates_card(): void
+    {
+        $user = User::factory()->withPersonalTeam()->create();
+
+        Livewire::actingAs($user)->test(TemplateEditor::class)
+            ->assertSee('Starter messages ('.count(StarterMessages::all()).')')
+            ->assertSee('start from one of the '.count(StarterMessages::all()).' starter messages')
+            ->call('openStarters')
+            ->assertSet('showForm', true)
+            ->assertSet('showStarters', true)
+            ->assertSeeHtml('<details class="nf-form nf-starters" open>')
+            ->call('cancelForm')->set('showForm', true)
+            ->assertSeeHtml('<details class="nf-form nf-starters" >');
+    }
+
+    public function test_a_saved_starter_keeps_its_event_and_the_rule_form_fills_it_in(): void
+    {
+        $user = User::factory()->withPersonalTeam()->create();
+
+        Livewire::actingAs($user)->test(TemplateEditor::class)
+            ->call('useStarter', 'task-reminder')->set('templateName', 'Task reminder (T7)')->call('saveTemplate')->assertHasNoErrors();
+
+        $template = NotifyTemplate::where('name', 'Task reminder (T7)')->firstOrFail();
+        $this->assertSame('task.due_soon', $template->trigger_event);
+
+        Livewire::actingAs($user)->test(RuleManager::class)
+            ->set('showForm', true)
+            ->set('templateId', (string) $template->id)
+            ->assertSet('triggerEvent', 'task.due_soon')
+            ->set('triggerEvent', 'custom.thing')
+            ->set('templateId', '')
+            ->set('templateId', (string) $template->id)
+            ->assertSet('triggerEvent', 'custom.thing');
+    }
+
+    public function test_a_template_written_by_hand_has_no_event_and_the_rule_form_offers_the_catalogue(): void
+    {
+        $user = User::factory()->withPersonalTeam()->create();
+
+        Livewire::actingAs($user)->test(TemplateEditor::class)
+            ->set('showForm', true)->set('templateName', 'Hand made')->set('generatedBody', 'Hello {{ name }}')->call('saveTemplate')->assertHasNoErrors();
+        $this->assertNull(NotifyTemplate::where('name', 'Hand made')->firstOrFail()->trigger_event);
+
+        Livewire::actingAs($user)->test(RuleManager::class)
+            ->set('showForm', true)
+            ->assertSeeHtml('list="rule-event-options"')
+            ->assertSeeHtml('<option value="task.due_soon">');
     }
 }
