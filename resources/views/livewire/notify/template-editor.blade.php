@@ -2,9 +2,14 @@
     <div class="card-head">
         <h2 class="nf-h2">Templates</h2>
         @can('create', [\App\Models\NotifyTemplate::class, auth()->user()->currentTeam])
-        <button type="button" wire:click="{{ $showForm ? 'cancelForm' : '$set(\'showForm\', true)' }}" class="dot-btn dot-btn-ghost">
-            {{ $showForm ? 'Cancel' : '+ New template' }}
-        </button>
+        <div class="dot-row-actions">
+            @unless($showForm)
+            <button type="button" wire:click="openStarters" class="dot-btn dot-btn-ghost">Starter messages ({{ count(\App\Support\StarterMessages::all()) }})</button>
+            @endunless
+            <button type="button" wire:click="{{ $showForm ? 'cancelForm' : '$set(\'showForm\', true)' }}" class="dot-btn dot-btn-ghost">
+                {{ $showForm ? 'Cancel' : '+ New template' }}
+            </button>
+        </div>
         @endcan
     </div>
 
@@ -12,7 +17,7 @@
 
     @if($showForm && $editingId === null)
     @php($catalogue = app(\App\Services\Notify\NotifyEventCatalogue::class))
-    <details class="nf-form nf-starters">
+    <details class="nf-form nf-starters" {{ $showStarters ? 'open' : '' }}>
         <summary class="nf-label">Start from a starter message ({{ count(\App\Support\StarterMessages::all()) }})</summary>
         <p class="nf-help">Written for events the Dot platforms send, using only the values each event carries. Choosing one fills the form below; nothing is saved until you save.</p>
         <div class="nf-rows">
@@ -88,7 +93,7 @@
     @endif
 
     @if($this->templates->isEmpty())
-        <p class="nf-empty">No templates yet.@can('create', [\App\Models\NotifyTemplate::class, auth()->user()->currentTeam]) Write one, or let AI draft the first version.@endcan</p>
+        <p class="nf-empty">No templates yet.@can('create', [\App\Models\NotifyTemplate::class, auth()->user()->currentTeam]) Write one, start from one of the {{ count(\App\Support\StarterMessages::all()) }} starter messages, or let AI draft the first version.@endcan</p>
     @else
         <div class="nf-rows">
             @foreach($this->templates as $tpl)

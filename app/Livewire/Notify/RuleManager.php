@@ -7,6 +7,7 @@ use App\Models\NotifyRule;
 use App\Models\NotifyTemplate;
 use App\Models\Team;
 use App\Rules\NoAbsenceTriggerConditions;
+use App\Services\Notify\NotifyEventCatalogue;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
@@ -105,6 +106,30 @@ class RuleManager extends Component
         $this->rateCeilingPerHour = $rule->rate_ceiling_per_hour !== null ? (string) $rule->rate_ceiling_per_hour : '';
         $this->active = $rule->is_active ? '1' : '0';
         $this->showForm = true;
+    }
+
+    /**
+     * T7: choosing a template made from a starter message fills in the event it was written for, unless an event is
+     * already typed (an edit, or a person's own choice is never overwritten).
+     */
+    public function updatedTemplateId(string $value): void
+    {
+        if ($this->triggerEvent !== '' || $value === '') {
+            return;
+        }
+
+        $event = NotifyTemplate::whereKey((int) $value)->value('trigger_event');
+
+        if (is_string($event) && $event !== '') {
+            $this->triggerEvent = $event;
+        }
+    }
+
+    /** T7: the catalogued events, offered as suggestions under "Trigger Event" so a typo does not stop a rule sending. */
+    #[Computed]
+    public function eventOptions(): array
+    {
+        return array_keys(array_filter(app(NotifyEventCatalogue::class)->all(), fn ($definition, $key) => ! str_ends_with((string) $key, '.*'), ARRAY_FILTER_USE_BOTH));
     }
 
     public function cancelEdit(): void

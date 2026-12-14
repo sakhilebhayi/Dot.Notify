@@ -179,4 +179,11 @@ class ResponsiveShellTest extends TestCase
         $this->assertStringContainsString('.ca-switch { position:relative; width:44px; height:44px;', $css, 'the switch is a 44px touch target');
         $response->assertSee('class="page"', false);
     }
+
+    public function test_the_platform_name_fits_beside_the_header_buttons_on_a_375px_phone(): void
+    {
+        $css = (string) file_get_contents(resource_path('css/notify.css'));
+
+        $this->assertMatchesRegularExpression('/@media \(max-width: 399\.98px\) \{ \.dh-brand \{ gap:6px; \} \}/', $css, 'the mark-to-name gap gives the name the pixels it was short by');
+    }
 }
