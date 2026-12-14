@@ -10,6 +10,27 @@
 
     <div class="ca-notice" role="status" aria-live="polite">{{ $notice }}</div>
 
+    @if($showForm && $editingId === null)
+    @php($catalogue = app(\App\Services\Notify\NotifyEventCatalogue::class))
+    <details class="nf-form nf-starters">
+        <summary class="nf-label">Start from a starter message ({{ count(\App\Support\StarterMessages::all()) }})</summary>
+        <p class="nf-help">Written for events the Dot platforms send, using only the values each event carries. Choosing one fills the form below; nothing is saved until you save.</p>
+        <div class="nf-rows">
+            @foreach(\App\Support\StarterMessages::all() as $key => $starter)
+            <div class="dot-row">
+                <div class="dot-row-main">
+                    <div class="row-break nf-row-title">{{ $starter['name'] }}</div>
+                    <div class="nf-row-meta">Sent on: {{ $catalogue->find($starter['event'], $starter['platform'])['label'] ?? $starter['event'] }} <code>{{ $starter['event'] }}</code></div>
+                </div>
+                <div class="dot-row-actions">
+                    <button type="button" wire:click="useStarter('{{ $key }}')" class="dot-btn dot-btn-ghost dot-btn-small">Use this<span class="sr-only"> starter: {{ $starter['name'] }}</span></button>
+                </div>
+            </div>
+            @endforeach
+        </div>
+    </details>
+    @endif
+
     @if($showForm)
     <form wire:submit="saveTemplate" class="nf-form">
         {{-- EA-4 (F-04): write it, or ask for an AI first draft; either way the text can be changed before saving. --}}

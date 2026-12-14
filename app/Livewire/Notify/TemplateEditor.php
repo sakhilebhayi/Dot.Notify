@@ -5,6 +5,7 @@ namespace App\Livewire\Notify;
 use App\Models\NotifyTemplate;
 use App\Models\Team;
 use App\Services\AiNotifyService;
+use App\Support\StarterMessages;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
@@ -138,6 +139,37 @@ class TemplateEditor extends Component
 
         $this->reset(['templateName', 'purpose', 'generatedBody', 'generatedSubject', 'showForm', 'editingId', 'aiError']);
         unset($this->templates);
+    }
+
+    /**
+     * T6: fill the form with a starter message. Nothing is saved until the person saves; the starter's event is named so
+     * the rule that sends it can be set to that event.
+     */
+    public function useStarter(string $key): void
+    {
+        $team = $this->resolveCurrentTeam();
+
+        if (! $team) {
+            abort(403, 'No active team selected.');
+        }
+
+        Gate::authorize('create', [NotifyTemplate::class, $team]);
+
+        $starter = StarterMessages::find($key);
+        if ($starter === null) {
+            return;
+        }
+
+        $this->editingId = null;
+        $this->templateName = $starter['name'];
+        $this->generatedSubject = $starter['subject'];
+        $this->generatedBody = $starter['body'];
+        $this->channelType = 'email';
+        $this->showForm = true;
+        $this->aiError = '';
+        $this->resetValidation();
+        $this->notice = "{$starter['name']} is in the form. Change anything, then save; use it in a rule with the trigger event {$starter['event']}.";
+        $this->js("requestAnimationFrame(() => { const f = document.getElementById('template-name'); if (f) { f.scrollIntoView({block: 'center'}); f.focus(); } })");
     }
 
     /** EA-4 (F-04): open a saved template in the same form. */
