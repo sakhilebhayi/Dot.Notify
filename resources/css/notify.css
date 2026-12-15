@@ -108,13 +108,6 @@ html.dark {
     --dsr-text-2: var(--ink-2);
     --dsr-text-3: var(--ink-3);
     --dsr-radius-panel: var(--r-1);
-    --dsr-filter-radius: var(--r-1);
-    --dsr-filter-bg: var(--sheet);
-    --dsr-filter-ink: var(--ink);
-    --dsr-filter-placeholder: var(--ink-3);
-    --dsr-filter-border: var(--edge);
-    --dsr-filter-border-hover: var(--ink-2);
-    --dsr-filter-border-focus: var(--focus);
 }
 .dh .dsw {
     --dsw-btn-ink: var(--rail-ink);
