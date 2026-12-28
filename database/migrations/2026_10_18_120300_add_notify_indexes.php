@@ -42,7 +42,10 @@ return new class extends Migration
     public function down(): void
     {
         IndexDropper::dropKeepingForeignKeys('notify_inbound_events', 'notify_inbound_events_team_id_platform_idempotency_key_unique');
-        IndexDropper::dropKeepingForeignKeys('notify_inbound_events', 'notify_inbound_events_notify_webhook_id_index');
+        // MariaDB had one behind the foreign key already, so up() made none there.
+        if (Schema::hasIndex('notify_inbound_events', 'notify_inbound_events_notify_webhook_id_index')) {
+            IndexDropper::dropKeepingForeignKeys('notify_inbound_events', 'notify_inbound_events_notify_webhook_id_index');
+        }
         IndexDropper::dropKeepingForeignKeys('notify_logs', 'notify_logs_rule_id_created_at_index');
         IndexDropper::dropKeepingForeignKeys('notify_logs', 'notify_logs_status_next_retry_at_index');
     }
