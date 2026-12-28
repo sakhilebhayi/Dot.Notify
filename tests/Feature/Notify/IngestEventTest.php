@@ -367,6 +367,17 @@ class IngestEventTest extends TestCase
         Queue::assertNothingPushed();
     }
 
+    public function test_keys_that_differ_only_in_capitals_or_accents_are_different_events(): void
+    {
+        Queue::fake();
+
+        foreach (['order-a1', 'order-A1', 'order-á1'] as $key) {
+            $this->signedPost($this->payload(['idempotency_key' => $key]))->assertStatus(202)->assertJsonPath('status', 'routed');
+        }
+
+        $this->assertSame(3, NotifyLog::withoutGlobalScopes()->count());
+    }
+
     /** SQLite keeps any length; MariaDB refuses what does not fit its column. Whatever an accepted request may hold has to fit. */
     public function test_long_values_are_kept_and_delivered(): void
     {
