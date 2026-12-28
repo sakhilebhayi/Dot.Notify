@@ -124,6 +124,9 @@ jobs:
       - name: Eight events at once cannot pass an hourly limit of three
         if: ${{ !cancelled() }}
         run: DB_CONNECTION=mysql DB_DATABASE=notify php tests/Fixtures/ceiling-race.php
+      - name: The same event, or the same message, six times at once is sent once
+        # Two processes that both think it is theirs would send it twice.
+        run: DB_CONNECTION=mysql DB_DATABASE=notify php tests/Fixtures/send-once-race.php
       - name: The set-up can be undone and made again
         if: ${{ !cancelled() }}
         env:
