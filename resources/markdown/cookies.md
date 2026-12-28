@@ -1,6 +1,6 @@
-_Last updated: 1 December 2026_
+_Last updated: 29 December 2026_
 
-This Cookie Policy explains how **BluPin Incorporated** ("BluPin", "we", "us", "our") uses cookies and similar tracking technology on Dot.Notify.
+This Cookie Policy explains how **BluePin Media, trading as BluPin Inc** ("BluPin", "we", "us", "our") uses cookies and similar tracking technology on Dot.Notify.
 
 ## 1. What cookies we use
 
