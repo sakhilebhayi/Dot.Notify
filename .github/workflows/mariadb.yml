@@ -104,8 +104,18 @@ jobs:
           if DB_DATABASE=notify php scripts/database/copy-sqlite-to-mariadb.php; then echo "::error::copied over existing rows"; exit 1; fi
       - name: The application reads what was moved
         run: |
-          read_it() { php artisan tinker --execute 'echo json_encode([App\Models\User::count(), App\Models\Team::count(), App\Models\NotifyEvent::count(), (string) App\Models\User::orderBy("id")->first()->created_at, (string) App\Models\User::orderBy("id")->first()->updated_at]);'; }
+          read_it() { php artisan tinker --execute 'echo json_encode([App\Models\User::count(), App\Models\Team::count(), App\Models\NotifyInboundEvent::count(), (string) App\Models\User::orderBy("id")->first()->created_at, (string) App\Models\User::orderBy("id")->first()->updated_at]);'; }
           A="$(read_it)"; B="$(DB_CONNECTION=mysql DB_DATABASE=notify read_it)"
           echo "SQLite:  $A"; echo "MariaDB: $B"; [ "$A" = "$B" ]
           docker exec mariadb mariadb -h127.0.0.1 -uroot -N -e "select table_name, engine, table_collation from information_schema.tables where table_schema = 'notify' and (engine <> 'InnoDB' or table_collation <> 'utf8mb4_unicode_ci')" | tee odd.txt
           [ ! -s odd.txt ]
+      - name: Eight events at once cannot pass an hourly limit of three
+        run: DB_CONNECTION=mysql DB_DATABASE=notify php tests/Fixtures/ceiling-race.php
+      - name: The set-up can be undone and made again
+        if: ${{ !cancelled() }}
+        env:
+          DB_CONNECTION: mysql
+          DB_DATABASE: testing
+        run: |
+          docker exec mariadb mariadb -h127.0.0.1 -uroot -e "create database if not exists testing"
+          php artisan migrate --force > /dev/null && php artisan migrate:reset --force && php artisan migrate --force > /dev/null && echo "UNDONE AND MADE AGAIN"
