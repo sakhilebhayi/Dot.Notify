@@ -79,7 +79,10 @@ class NotifyTemplate extends Model
      */
     public function renderSubject(array $vars = []): string
     {
-        return trim((string) preg_replace('/\s+/', ' ', self::fillSlots((string) $this->subject, $vars)));
+        $subject = trim((string) preg_replace('/\s+/', ' ', self::fillSlots((string) $this->subject, $vars)));
+
+        // What the column holds. SQLite would keep more; MariaDB would refuse the whole message.
+        return rtrim(mb_substr($subject, 0, 255));
     }
 
     /**

@@ -67,6 +67,8 @@ class NotifyRule extends Model
      * 40x normal volume in one day"). Opt-in — a rule with no
      * rate_ceiling_per_hour set is never capped, matching pre-existing
      * behavior for every rule created before this pass.
+     *
+     * Ask inside the transaction that then adds the log: the answer only holds until that transaction ends.
      */
     public function isOverRateCeiling(): bool
     {
@@ -74,7 +76,11 @@ class NotifyRule extends Model
             return false;
         }
 
-        return $this->logs()->where('created_at', '>=', now()->subHour())->count() >= $this->rate_ceiling_per_hour;
+        // One at a time per rule. MariaDB lets events in side by side, and each would count before the others had added theirs. Both reads take
+        // the newest committed rows, not the picture this transaction started with. SQLite has one writer at a time and ignores the locks.
+        static::withoutGlobalScopes()->whereKey($this->getKey())->lockForUpdate()->value('id');
+
+        return $this->logs()->where('created_at', '>=', now()->subHour())->lockForUpdate()->count() >= $this->rate_ceiling_per_hour;
     }
 
     /**
