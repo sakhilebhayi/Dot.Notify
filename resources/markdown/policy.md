@@ -1,12 +1,12 @@
-_Last updated: 1 December 2026_
+_Last updated: 29 December 2026_
 
-This Privacy Policy explains how **BluPin Incorporated** ("BluPin", "we", "us", "our"), the company responsible for Dot.Notify, collects, uses, stores, and shares personal information when you use Dot.Notify and the wider Dot Ecosystem it connects to. It is written to align with South Africa's **Protection of Personal Information Act 4 of 2013 ("POPIA")**.
+This Privacy Policy explains how **BluePin Media, trading as BluPin Inc** ("BluPin", "we", "us", "our"), the company responsible for Dot.Notify, collects, uses, stores, and shares personal information when you use Dot.Notify and the wider Dot Ecosystem it connects to. It is written to align with South Africa's **Protection of Personal Information Act 4 of 2013 ("POPIA")**.
 
 Dot.Notify is the Dot Ecosystem's shared notification last mile — it sends, tracks, and routes notifications on behalf of other platforms. That shapes this Policy differently from most of our other platforms.
 
 ## 1. Who we are
 
-BluPin Incorporated is the responsible party for the personal information described in this Policy. Our Information Officer can be reached at privacy@infodot.co.za for any question, request, or concern about your personal information.
+BluePin Media is the responsible party for the personal information described in this Policy. Our Information Officer can be reached at privacy@infodot.co.za for any question, request, or concern about your personal information.
 
 ## 2. Two kinds of personal information Dot.Notify handles
 
