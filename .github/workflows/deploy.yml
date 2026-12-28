@@ -310,6 +310,7 @@ jobs:
           DBDRIVER="$(grep -E '^DB_CONNECTION=' .env | tail -1 | cut -d= -f2- | tr -d "\"' " || true)"
           case "${DBDRIVER:-}" in
             sqlite) echo "== Database: sqlite. The database file is inside the rollback copy." ;;
+            mysql|mariadb) echo "== Database: ${DBDRIVER}. Not inside the rollback copy; notify:backup-database copies it once writes have stopped." ;;
             *) echo "== Database: ${DBDRIVER:-unset}. It is NOT inside the rollback copy: confirm a database backup exists before migrations run." ;;
           esac
 
@@ -551,7 +552,7 @@ jobs:
           # ---- database
           # EA-7 (O-02): the first release that carries the snapshot command cannot run it before it is checked out, so it
           # runs here, still before any migration and with the site still down.
-          if [ "${SNAPSHOT_DONE:-no}" != "yes" ] && [ "$MIGRATE" = "yes" ] && [ "$DBDRIVER" = "sqlite" ]; then
+          if [ "${SNAPSHOT_DONE:-no}" != "yes" ] && [ "$MIGRATE" = "yes" ] && [[ "$DBDRIVER" =~ ^(sqlite|mysql|mariadb)$ ]]; then
             $PHP artisan notify:backup-database --keep=14 || { echo "::error::the pre-migration database snapshot failed; migrations were NOT run. The site is in maintenance mode: run 'php artisan up' after checking."; exit 1; }
           fi
           echo "== Pending migrations:"

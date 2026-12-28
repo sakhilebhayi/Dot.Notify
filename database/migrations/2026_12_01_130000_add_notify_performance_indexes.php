@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\IndexDropper;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -39,13 +40,11 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('notify_logs', function (Blueprint $table) {
-            $table->dropIndex(['team_id', 'created_at']);
-            $table->dropIndex('notify_logs_team_status_channel_sent_index');
-            $table->dropIndex(['created_at']);
-        });
-        Schema::table('notify_rules', fn (Blueprint $table) => $table->dropIndex(['team_id', 'trigger_event', 'is_active']));
-        Schema::table('notify_inbound_events', fn (Blueprint $table) => $table->dropIndex(['created_at']));
-        Schema::table('notify_schedules', fn (Blueprint $table) => $table->dropIndex(['is_active', 'next_run_at']));
+        IndexDropper::dropKeepingForeignKeys('notify_logs', 'notify_logs_team_id_created_at_index');
+        IndexDropper::dropKeepingForeignKeys('notify_logs', 'notify_logs_team_status_channel_sent_index');
+        IndexDropper::dropKeepingForeignKeys('notify_logs', 'notify_logs_created_at_index');
+        IndexDropper::dropKeepingForeignKeys('notify_rules', 'notify_rules_team_id_trigger_event_is_active_index');
+        IndexDropper::dropKeepingForeignKeys('notify_inbound_events', 'notify_inbound_events_created_at_index');
+        IndexDropper::dropKeepingForeignKeys('notify_schedules', 'notify_schedules_is_active_next_run_at_index');
     }
 };

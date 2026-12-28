@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\IndexDropper;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -40,14 +41,9 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('notify_inbound_events', function (Blueprint $table) {
-            $table->dropUnique(['team_id', 'platform', 'idempotency_key']);
-            $table->dropIndex(['notify_webhook_id']);
-        });
-
-        Schema::table('notify_logs', function (Blueprint $table) {
-            $table->dropIndex(['rule_id', 'created_at']);
-            $table->dropIndex(['status', 'next_retry_at']);
-        });
+        IndexDropper::dropKeepingForeignKeys('notify_inbound_events', 'notify_inbound_events_team_id_platform_idempotency_key_unique');
+        IndexDropper::dropKeepingForeignKeys('notify_inbound_events', 'notify_inbound_events_notify_webhook_id_index');
+        IndexDropper::dropKeepingForeignKeys('notify_logs', 'notify_logs_rule_id_created_at_index');
+        IndexDropper::dropKeepingForeignKeys('notify_logs', 'notify_logs_status_next_retry_at_index');
     }
 };

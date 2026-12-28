@@ -38,6 +38,12 @@ jobs:
             --character-set-server=latin1 --collation-server=latin1_swedish_ci --sql-mode=NO_ENGINE_SUBSTITUTION --innodb-buffer-pool-size=478M
           for _ in $(seq 1 60); do docker exec mariadb mariadb -h127.0.0.1 -uroot -e 'select 1' >/dev/null 2>&1 && break; sleep 1; done
           docker exec mariadb mariadb -h127.0.0.1 -uroot -e "select version(), @@time_zone, @@system_time_zone, @@sql_mode, @@character_set_server; create database notify; create database testing"
+      # The runner's own mysqldump is Oracle's and cannot read MariaDB. The live server has mariadb-dump 11.4, so the backup is made with that here too.
+      - name: The live server's dump tool
+        run: |
+          printf '#!/bin/sh\nexec docker run --rm --network host -v /home:/home -v /tmp:/tmp mariadb:11.4 mariadb-dump "$@"\n' | sudo tee /usr/local/bin/mariadb-dump
+          sudo chmod 755 /usr/local/bin/mariadb-dump
+          mariadb-dump --version
       - name: Install PHP dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
       - name: Prepare environment
@@ -71,6 +77,12 @@ jobs:
             --character-set-server=latin1 --collation-server=latin1_swedish_ci --sql-mode=NO_ENGINE_SUBSTITUTION --innodb-buffer-pool-size=478M
           for _ in $(seq 1 60); do docker exec mariadb mariadb -h127.0.0.1 -uroot -e 'select 1' >/dev/null 2>&1 && break; sleep 1; done
           docker exec mariadb mariadb -h127.0.0.1 -uroot -e "create database notify"
+      # The runner's own mysqldump is Oracle's and cannot read MariaDB. The live server has mariadb-dump 11.4, so the backup is made with that here too.
+      - name: The live server's dump tool
+        run: |
+          printf '#!/bin/sh\nexec docker run --rm --network host -v /home:/home -v /tmp:/tmp mariadb:11.4 mariadb-dump "$@"\n' | sudo tee /usr/local/bin/mariadb-dump
+          sudo chmod 755 /usr/local/bin/mariadb-dump
+          mariadb-dump --version
       - name: Install PHP dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
       - name: A SQLite database with demonstration data
@@ -110,6 +122,7 @@ jobs:
           docker exec mariadb mariadb -h127.0.0.1 -uroot -N -e "select table_name, engine, table_collation from information_schema.tables where table_schema = 'notify' and (engine <> 'InnoDB' or table_collation <> 'utf8mb4_unicode_ci')" | tee odd.txt
           [ ! -s odd.txt ]
       - name: Eight events at once cannot pass an hourly limit of three
+        if: ${{ !cancelled() }}
         run: DB_CONNECTION=mysql DB_DATABASE=notify php tests/Fixtures/ceiling-race.php
       - name: The set-up can be undone and made again
         if: ${{ !cancelled() }}
@@ -119,3 +132,25 @@ jobs:
         run: |
           docker exec mariadb mariadb -h127.0.0.1 -uroot -e "create database if not exists testing"
           php artisan migrate --force > /dev/null && php artisan migrate:reset --force && php artisan migrate --force > /dev/null && echo "UNDONE AND MADE AGAIN"
+      - name: Back up, lose everything, restore, and compare every table
+        if: ${{ !cancelled() }}
+        env:
+          DB_CONNECTION: mysql
+          DB_DATABASE: notify
+        run: |
+          sql() { docker exec -i mariadb mariadb -h127.0.0.1 -uroot --default-character-set=utf8mb4 "$@"; }
+          sums() { for t in $(sql -N -e "select table_name from information_schema.tables where table_schema = 'notify' order by 1"); do sql -N notify -e "checksum table \`$t\`"; done; }
+          keys() { sql -N -e "select count(*) from information_schema.referential_constraints where constraint_schema = 'notify'"; }
+          sums > before.txt; keys > keys-before.txt
+          [ "$(wc -l < before.txt)" -ge 26 ]
+          php artisan notify:backup-database
+          COPY="$(ls storage/backups/notify-*.sql.gz)"
+          [ "$(stat -c %a "$COPY")" = 600 ]
+          sql -e "drop database notify; create database notify"
+          if php artisan migrate:status >/dev/null 2>&1; then echo "::error::the database was not lost"; exit 1; fi
+          gunzip -c "$COPY" | sql notify
+          sums > after.txt; keys > keys-after.txt
+          diff before.txt after.txt && diff keys-before.txt keys-after.txt
+          echo "RESTORED: $(wc -l < after.txt) tables the same, $(cat keys-after.txt) references"
+          php artisan migrate:status --pending
+          php artisan tinker --execute 'echo "The application reads ", App\Models\Team::count(), " companies", PHP_EOL;'
