@@ -16,6 +16,8 @@ Both manual workflows refuse to run from any branch except `main` (the runner bu
 
 Production runs on **SQLite** (`database/database.sqlite`, WAL, immediate transactions). The rollback copy contains that file, but a tar of a live SQLite file is not a consistent copy, so a deploy also takes one with writes stopped: `php artisan notify:backup-database` (SQLite's online backup API) writes `storage/backups/notify-<date>_<time>.sqlite` after maintenance mode starts and before any code or migration changes; a failed copy stops the deploy. The newest 14 are kept. Copying them off the host is still a separate step, as is InfoDot's `backups.yml` (mode `run`, then `verify`, key `notify`). Keep a copy of `APP_KEY` apart from the backups: stored channel secrets are encrypted with it and a backup cannot be read without it.
 
+On MariaDB (not used in production yet) the same command writes `notify-<date>_<time>.sql.gz` with `mariadb-dump`, reads it back to the end and checks that every table is in it before it counts. Restore into an empty database with `gunzip -c <copy> | mariadb <database>`, with the site in maintenance mode.
+
 A normal `deploy` always runs migrations; `adopt` does not unless asked. If you ever move to a server database (MySQL or PostgreSQL) the rollback copy no longer holds it and the pipeline's snapshot step is skipped, so take your own backup first.
 
 ## Reverb does not run here
