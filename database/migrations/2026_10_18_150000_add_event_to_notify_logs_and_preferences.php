@@ -33,8 +33,9 @@ return new class extends Migration
             });
 
             Schema::table('notify_preferences', function (Blueprint $table) {
-                $table->dropUnique(['user_id', 'notification_type', 'channel_type']);
+                // The new one first: MariaDB needs an index behind the user's foreign key at every moment.
                 $table->unique(['user_id', 'notification_type', 'channel_type', 'event'], 'notify_preferences_unique_per_event');
+                $table->dropUnique(['user_id', 'notification_type', 'channel_type']);
             });
         }
     }
@@ -46,12 +47,12 @@ return new class extends Migration
             DB::table('notify_preferences')->where('event', '!=', '')->delete();
 
             Schema::table('notify_preferences', function (Blueprint $table) {
+                $table->unique(['user_id', 'notification_type', 'channel_type']);
                 $table->dropUnique('notify_preferences_unique_per_event');
-                $table->dropColumn('event');
             });
 
             Schema::table('notify_preferences', function (Blueprint $table) {
-                $table->unique(['user_id', 'notification_type', 'channel_type']);
+                $table->dropColumn('event');
             });
         }
 

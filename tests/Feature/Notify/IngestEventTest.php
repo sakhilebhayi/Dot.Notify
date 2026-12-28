@@ -10,10 +10,12 @@ use App\Models\NotifyRule;
 use App\Models\NotifyTemplate;
 use App\Models\Team;
 use App\Models\User;
+use App\Services\Notify\PermanentDeliveryFailure;
 use App\Services\NotifyDispatcher;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -363,6 +365,56 @@ class IngestEventTest extends TestCase
         $response->assertStatus(202)->assertJsonPath('status', 'failed');
         $this->assertSame(0, NotifyLog::withoutGlobalScopes()->count());
         Queue::assertNothingPushed();
+    }
+
+    public function test_keys_that_differ_only_in_capitals_or_accents_are_different_events(): void
+    {
+        Queue::fake();
+
+        foreach (['order-a1', 'order-A1', 'order-á1'] as $key) {
+            $this->signedPost($this->payload(['idempotency_key' => $key]))->assertStatus(202)->assertJsonPath('status', 'routed');
+        }
+
+        $this->assertSame(3, NotifyLog::withoutGlobalScopes()->count());
+    }
+
+    /** SQLite keeps any length; MariaDB refuses what does not fit its column. Whatever an accepted request may hold has to fit. */
+    public function test_long_values_are_kept_and_delivered(): void
+    {
+        NotifyTemplate::withoutGlobalScopes()->where('team_id', $this->acme->id)->update(['subject' => 'About {{ name }}', 'body' => 'Says: {{ number }}']);
+        $long = str_repeat('é', 25000);
+
+        $this->signedPost(json_encode($this->payload(['data' => ['name' => str_repeat('Amara ', 100), 'number' => $long]]), JSON_UNESCAPED_UNICODE))
+            ->assertStatus(202)->assertJsonPath('status', 'routed');
+
+        $log = NotifyLog::withoutGlobalScopes()->firstOrFail();
+        $this->assertSame('sent', $log->status);
+        $this->assertSame('Says: '.$long, $log->body_preview);
+        $this->assertStringStartsWith('About Amara Amara', $log->subject);
+        $this->assertLessThanOrEqual(255, mb_strlen($log->subject));
+    }
+
+    public function test_a_long_message_reaches_the_bell_in_the_app(): void
+    {
+        NotifyChannel::withoutGlobalScopes()->whereKey($this->acmeChannel->id)->update(['type' => 'in_app']);
+        $long = str_repeat('é', 25000);
+
+        $this->signedPost(json_encode($this->payload(['data' => ['number' => $long]]), JSON_UNESCAPED_UNICODE))->assertStatus(202);
+
+        $this->assertSame('sent', NotifyLog::withoutGlobalScopes()->firstOrFail()->status);
+        $this->assertStringContainsString($long, User::where('email', 'amara@example.test')->firstOrFail()->notifications()->firstOrFail()->data['message']);
+    }
+
+    public function test_a_long_error_from_the_other_side_is_recorded_as_a_failure(): void
+    {
+        $said = str_repeat('Mailbox unavailable. ', 30);
+        Mail::shouldReceive('to')->andThrow(new PermanentDeliveryFailure($said));
+
+        $this->signedPost($this->payload())->assertStatus(202);
+
+        $log = NotifyLog::withoutGlobalScopes()->firstOrFail();
+        $this->assertSame('failed', $log->status);
+        $this->assertSame(mb_substr($said, 0, 500), $log->failure_reason);
     }
 
     public function test_the_rule_rate_ceiling_still_applies(): void

@@ -82,7 +82,8 @@ class EventIngestor
                 $log = $this->route($event, $team, $data, $override, $sensitive, $catalogued, $foreign ? $owner : null);
 
                 return [$event, $log];
-            });
+                // Again when MariaDB ended it to undo a deadlock between two events.
+            }, 3);
         } catch (UniqueConstraintViolationException) {
             // A concurrent request with the same key won the race.
             return [$this->find($team, $data), true];

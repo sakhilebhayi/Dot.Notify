@@ -127,6 +127,19 @@ class WebhookInboundTest extends TestCase
         );
     }
 
+    /** An outside system names its events as it likes; a name that is too long must not turn into an error it retries for ever. */
+    public function test_a_very_long_event_name_is_recorded_and_not_an_error(): void
+    {
+        $payload = ['event' => str_repeat('long.', 100), 'recipient' => 'ops@example.com'];
+        [, $signature] = $this->sign($payload);
+
+        $this->postJson("/webhooks/{$this->webhook->endpoint_token}", $payload, ['X-Dot-Signature' => $signature])->assertStatus(200);
+
+        $event = NotifyInboundEvent::withoutGlobalScopes()->firstOrFail();
+        $this->assertSame('ignored', $event->status);
+        $this->assertSame(255, mb_strlen($event->source_event));
+    }
+
     public function test_rate_ceiling_stops_further_notify_logs_once_exceeded(): void
     {
         $channel = NotifyChannel::create(['team_id' => $this->team->id, 'type' => 'email', 'name' => 'Ops Email']);

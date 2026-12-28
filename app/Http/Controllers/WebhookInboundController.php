@@ -13,6 +13,7 @@ use App\Services\Notify\RuleConditions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Receives inbound HTTP webhooks from third-party systems (Stripe, GitHub,
@@ -85,7 +86,8 @@ class WebhookInboundController extends Controller
             'team_id' => $webhook->team_id,
             'notify_webhook_id' => $webhook->id,
             'payload' => $payload,
-            'source_event' => $sourceEvent,
+            // An outside system names its events as it likes; the column holds 255 characters.
+            'source_event' => is_string($sourceEvent) ? mb_substr($sourceEvent, 0, 255) : $sourceEvent,
             'trigger_event' => $triggerEvent,
             'verified_at' => now(),
             'status' => 'received',
@@ -139,15 +141,6 @@ class WebhookInboundController extends Controller
             return response()->json(['status' => 'received'], 200);
         }
 
-        if ($rule->isOverRateCeiling()) {
-            $inboundEvent->update([
-                'status' => 'ignored',
-                'note' => "Rate ceiling ({$rule->rate_ceiling_per_hour}/hour) exceeded for trigger_event \"{$triggerEvent}\".",
-            ]);
-
-            return response()->json(['status' => 'received'], 200);
-        }
-
         $template = $rule->template;
         $named = $decoded['recipient'] ?? $decoded['email'] ?? null;
 
@@ -162,24 +155,42 @@ class WebhookInboundController extends Controller
         $recipient = is_string($named) && $named !== '' ? $named : "webhook:{$webhook->id}";
         $values = array_filter($payload, 'is_scalar');
 
-        $log = NotifyLog::create([
-            'team_id' => $webhook->team_id,
-            'channel_id' => $rule->channel_id,
-            'template_id' => $rule->template_id,
-            'rule_id' => $rule->id,
-            'recipient' => $recipient,
-            'subject' => $template?->renderSubject($values),
-            'body_preview' => $template ? $template->render($values) : null,
-            // EA-1 (S-16): carried like ingested events, so per-event opt-outs apply to webhook sends too.
-            'event' => $triggerEvent,
-            'notification_type' => 'transactional',
-            'status' => 'queued',
-        ]);
+        // The count and the new log belong together: see NotifyRule::isOverRateCeiling().
+        $log = DB::transaction(function () use ($rule, $inboundEvent, $triggerEvent, $webhook, $recipient, $template, $values): ?NotifyLog {
+            if ($rule->isOverRateCeiling()) {
+                $inboundEvent->update([
+                    'status' => 'ignored',
+                    'note' => "Rate ceiling ({$rule->rate_ceiling_per_hour}/hour) exceeded for trigger_event \"{$triggerEvent}\".",
+                ]);
 
-        $inboundEvent->update([
-            'status' => 'routed',
-            'notify_log_id' => $log->id,
-        ]);
+                return null;
+            }
+
+            $log = NotifyLog::create([
+                'team_id' => $webhook->team_id,
+                'channel_id' => $rule->channel_id,
+                'template_id' => $rule->template_id,
+                'rule_id' => $rule->id,
+                'recipient' => $recipient,
+                'subject' => $template?->renderSubject($values),
+                'body_preview' => $template ? $template->render($values) : null,
+                // EA-1 (S-16): carried like ingested events, so per-event opt-outs apply to webhook sends too.
+                'event' => $triggerEvent,
+                'notification_type' => 'transactional',
+                'status' => 'queued',
+            ]);
+
+            $inboundEvent->update([
+                'status' => 'routed',
+                'notify_log_id' => $log->id,
+            ]);
+
+            return $log;
+        }, 3);
+
+        if ($log === null) {
+            return response()->json(['status' => 'received'], 200);
+        }
 
         // EA-2 (R-06): delivered at once; the sweeper still catches a log that could not be enqueued.
         try {

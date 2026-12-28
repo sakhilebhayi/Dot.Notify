@@ -62,9 +62,15 @@ return [
             'prefix' => '',
             'prefix_indexes' => true,
             'strict' => true,
+            // The application writes UTC. Without this the server's own zone decides what a time means.
+            'timezone' => '+00:00',
+            // Each read sees what is saved by then, also after waiting for a lock, as it does on SQLite.
+            'isolation_level' => 'READ COMMITTED',
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+                // An update answers how many rows it found, as on SQLite, not how many it made different.
+                Mysql::ATTR_FOUND_ROWS => true,
             ]) : [],
         ],
 
@@ -82,9 +88,15 @@ return [
             'prefix' => '',
             'prefix_indexes' => true,
             'strict' => true,
+            // The application writes UTC. Without this the server's own zone decides what a time means.
+            'timezone' => '+00:00',
+            // Each read sees what is saved by then, also after waiting for a lock, as it does on SQLite.
+            'isolation_level' => 'READ COMMITTED',
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+                // An update answers how many rows it found, as on SQLite, not how many it made different.
+                Mysql::ATTR_FOUND_ROWS => true,
             ]) : [],
         ],
 
