@@ -12,6 +12,12 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>Dot.Notify — The shared last mile of the Dot Ecosystem</title>
         <meta name="description" content="Route your company's notifications from every Dot app by email, webhook, Slack and in-app, with a record of every attempt.">
+        <meta property="og:type" content="website">
+        <meta property="og:site_name" content="Dot.Notify">
+        <meta property="og:title" content="Dot.Notify: every channel, one place it lands">
+        <meta property="og:description" content="Route your company's notifications from every Dot app by email, webhook, Slack and in-app, with a record of every attempt.">
+        <meta property="og:url" content="{{ url('/') }}">
+        @include('partials.share-image')
 
         <!-- Favicon -->
         <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon-32x32.png') }}">
